@@ -325,6 +325,7 @@
   const uiHud = document.getElementById('ui-hud');
   const uiCountdown = document.getElementById('ui-countdown');
   const uiFloatLayer = document.getElementById('ui-float-layer');
+  const uiPlayerPlates = document.getElementById('ui-player-plates');
   const btnMute = document.getElementById('btn-mute');
   const toastEl = document.getElementById('toast-box');
 
@@ -372,9 +373,11 @@
     uiHud.classList.toggle('hidden', !inGame);
     if (!inGame) uiMpTopBar.classList.add('hidden');
     uiFloatLayer.classList.toggle('hidden', next !== 'combat' && next !== 'pvp_duel');
+    uiPlayerPlates.classList.toggle('hidden', next !== 'combat' && next !== 'pvp_duel');
     if (next !== 'combat' && next !== 'pvp_duel') {
       uiCountdown.classList.add('hidden');
       uiFloatLayer.innerHTML = '';
+      uiPlayerPlates.innerHTML = '';
     }
     if (next === 'upgrade') renderUpgradeMenu();
     if (next === 'menu') renderMenuStatus();
@@ -1915,8 +1918,8 @@
       cd: Number(combat.waveCountdown.toFixed(2)),
       go: Number(combat.goBannerTimer.toFixed(2)),
       tl: combat.teamLives,
-      p: [Math.round(p.x), Math.round(p.y), Number(p.aimAngle.toFixed(3)), Number(combat.shieldState.durability.toFixed(1)), combat.shieldState.maxDurability, combat.shieldState.poisonTicks, p.isMoving ? 1 : 0, Number(p.walkPhase.toFixed(2)), p.invulnTimer > 0 ? 1 : 0],
-      g: g ? [Math.round(g.x), Math.round(g.y), Number(g.aimAngle.toFixed(3)), Number(combat.guestShieldState.durability.toFixed(1)), combat.guestShieldState.maxDurability, combat.guestShieldState.poisonTicks, g.isMoving ? 1 : 0, Number(g.walkPhase.toFixed(2)), g.invulnTimer > 0 ? 1 : 0] : null,
+      p: [Math.round(p.x), Math.round(p.y), Number(p.aimAngle.toFixed(3)), Number(combat.shieldState.durability.toFixed(1)), combat.shieldState.maxDurability, combat.shieldState.poisonTicks, p.isMoving ? 1 : 0, Number(p.walkPhase.toFixed(2)), p.invulnTimer > 0 ? 1 : 0, p.frostTimer > 0 ? 1 : 0],
+      g: g ? [Math.round(g.x), Math.round(g.y), Number(g.aimAngle.toFixed(3)), Number(combat.guestShieldState.durability.toFixed(1)), combat.guestShieldState.maxDurability, combat.guestShieldState.poisonTicks, g.isMoving ? 1 : 0, Number(g.walkPhase.toFixed(2)), g.invulnTimer > 0 ? 1 : 0, g.frostTimer > 0 ? 1 : 0] : null,
       e: combat.enemies.map((e) => [Math.round(e.x), Math.round(e.y), e.r, Number(e.hp.toFixed(1)), e.maxHp, e.isBoss ? 1 : 0, e.isQueen ? 1 : 0, e.isElite ? 1 : 0, e.monsterKind || e.id || 'imp', e.color, e.accent, e.eyeColor || '#fef08a', e.hitFlash > 0 ? 1 : 0, e.name, e.cursed ? 1 : 0]),
       b: combat.balls.map((b) => [b.typeId, Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.isDeflected ? 1 : 0, Number((b.fuseLeft || 0).toFixed(1)), b.boostTimer > 0 ? 1 : 0, b.passBoosted ? 1 : 0]),
       pu: combat.powerups.map((u) => [u.id, Math.round(u.x), Math.round(u.y), Number(u.life.toFixed(1))]),
@@ -1978,6 +1981,7 @@
       combat.player.isMoving = Boolean(snap.p[6]);
       combat.player.walkPhase = snap.p[7];
       combat.player.invulnTimer = snap.p[8] ? 0.2 : 0;
+      combat.player.frostTimer = snap.p[9] ? 0.5 : 0;
     }
     if (snap.g) {
       if (!combat.guest) {
@@ -1993,6 +1997,7 @@
       combat.guest.isMoving = Boolean(snap.g[6]);
       combat.guest.walkPhase = snap.g[7];
       combat.guest.invulnTimer = snap.g[8] ? 0.2 : 0;
+      combat.guest.frostTimer = snap.g[9] ? 0.5 : 0;
     }
     combat.enemies = (snap.e || []).map((a) => ({
       x: a[0], y: a[1], r: a[2], hp: a[3], maxHp: a[4],
@@ -2525,28 +2530,31 @@
     // Sync HUD & top partner/opponent strip for PvP Duel
     const mySh = MP.role === 'guest' ? pvpDuel.guestShield : pvpDuel.hostShield;
     const oppSh = MP.role === 'guest' ? pvpDuel.hostShield : pvpDuel.guestShield;
-    ctx.save();
-    ctx.font = 'bold 6px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#fca5a5';
-    ctx.fillText(MP.getHostName(), Math.round(h.x), Math.round(h.y - 16));
-    ctx.fillStyle = '#7dd3fc';
-    ctx.fillText(MP.getGuestName(), Math.round(g.x), Math.round(g.y - 16));
-    ctx.restore();
 
-    const oppLabel = MP.role === 'guest' ? MP.getHostName() : MP.getGuestName();
-    const tag = MP.transportKind === 'bc' ? 'Локальный тест — без рейтинга' : (pvpDuel.fairMode ? 'Рейтинговый' : 'Свои прокачки (Фан)');
-    updateOnlineTopBar(oppLabel, oppSh.durability, oppSh.maxDurability, true, tag);
 
-    document.getElementById('hud-left-title').textContent = `Дуэль • Раунд ${pvpDuel.round}`;
+    const tag = MP.transportKind === 'bc' ? 'Локальный тест — без рейтинга' : (pvpDuel.fairMode ? 'Честный бой • Рейтинг' : 'Свои прокачки (Фан)');
+    updateOnlineTopBar('Дуэль Щитов', 0, 0, false, tag);
+
+    uiPlayerPlates.innerHTML =
+      renderPlayerPlateHtml({
+        x: h.x, y: h.y,
+        name: MP.getHostName(), nameColor: '#fca5a5', isSecond: false,
+        dur: pvpDuel.hostShield.durability, maxDur: pvpDuel.hostShield.maxDurability,
+        poisonTicks: pvpDuel.hostShield.poisonTicks,
+        lives: 0,
+      }) +
+      renderPlayerPlateHtml({
+        x: g.x, y: g.y,
+        name: MP.getGuestName(), nameColor: '#7dd3fc', isSecond: true,
+        dur: pvpDuel.guestShield.durability, maxDur: pvpDuel.guestShield.maxDurability,
+        poisonTicks: pvpDuel.guestShield.poisonTicks,
+        lives: 0,
+      });
+
+    document.getElementById('hud-left-title').textContent = `⚔ Раунд ${pvpDuel.round}`;
     document.getElementById('hud-left-sub').textContent = `${MP.getHostName()} ${pvpDuel.hostScore} — ${pvpDuel.guestScore} ${MP.getGuestName()}`;
-    document.getElementById('hud-shield-wrap').classList.remove('hidden');
-    document.getElementById('hud-dur-val').textContent = `${Number(mySh.durability.toFixed(1))} / ${Number(mySh.maxDurability.toFixed(1))}`;
-    document.getElementById('hud-dur-bar').style.width = `${Math.max(0, Math.min(100, (mySh.durability / mySh.maxDurability) * 100))}%`;
-    document.getElementById('hud-status-pills').innerHTML = `
-      <div class="hud-pill" style="color:#ffc966;">${pvpDuel.fairMode ? 'Честный бой' : 'Свои прокачки'}</div>
-      <div class="hud-pill" style="color:#9aa4b2;">Рейтинг: ${save.pvpRating || 1000} ELO</div>
-    `;
+    document.getElementById('hud-shield-wrap').classList.add('hidden');
+    document.getElementById('hud-status-pills').innerHTML = '';
     document.getElementById('hud-boss-wrap').classList.add('hidden');
     document.getElementById('hud-coins').textContent = `Рейтинг: ${save.pvpRating || 1000} ELO`;
     document.getElementById('hud-right-stats').innerHTML = `<div>Цель: <strong>3 победы</strong></div><div>Шаров: <strong>${pvpDuel.balls.length}</strong></div>`;
@@ -5800,15 +5808,7 @@
       ctx.beginPath(); ctx.ellipse(g.x, g.y + 7, 9, 4, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
       drawPixelKnight(g.x, g.y, g.aimAngle, Math.min(Math.PI, g.arcRad + combat.buffs.shieldArcBonusRad), g.shieldRadius, combat.guestShieldSpec, '#1d4ed8', g.walkPhase, g.isMoving);
-      // Clear role tags above both players so both Host & Guest are always easy to spot
-      ctx.save();
-      ctx.font = 'bold 6px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#fca5a5';
-      ctx.fillText(MP.getHostName(), Math.round(p.x), Math.round(p.y - 16));
-      ctx.fillStyle = '#7dd3fc';
-      ctx.fillText(MP.getGuestName(), Math.round(g.x), Math.round(g.y - 16));
-      ctx.restore();
+
     }
 
     // Particles & Ball Shatter Rings
@@ -5839,6 +5839,40 @@
     syncCombatDOM();
   }
 
+  function renderPlayerPlateHtml(opts) {
+    const leftPct = (opts.x / CANVAS_W) * 100;
+    const topPct = ((opts.y - 15) / CANVAS_H) * 100;
+    const botPct = ((opts.y + 13) / CANVAS_H) * 100;
+    const dur = Math.max(0, Number((opts.dur || 0).toFixed(1)));
+    const maxDur = Math.max(1, Number((opts.maxDur || 1).toFixed(1)));
+    const pct = Math.max(0, Math.min(100, (dur / maxDur) * 100));
+    const fillCls = (dur <= maxDur * 0.25 ? 'danger' : (opts.poisonTicks > 0 ? 'poison' : (opts.isSecond ? 'p2' : '')));
+
+    const effs = [];
+    if (opts.poisonTicks > 0) effs.push(`<span class="p-eff-chip" style="color:#4ade80;">☠ -${opts.poisonTicks}</span>`);
+    if (opts.frostActive) effs.push(`<span class="p-eff-chip" style="color:#7dd3fc;">❄ Лёд</span>`);
+    if (opts.dmgTimer > 0) effs.push(`<span class="p-eff-chip" style="color:#fef08a;">🔥×2 ${Math.ceil(opts.dmgTimer)}с</span>`);
+    if (opts.spdTimer > 0) effs.push(`<span class="p-eff-chip" style="color:#7dd3fc;">⚡ ${Math.ceil(opts.spdTimer)}с</span>`);
+    if (opts.shTimer > 0) effs.push(`<span class="p-eff-chip" style="color:#6ee7b7;">🛡+30° ${Math.ceil(opts.shTimer)}с</span>`);
+    if (opts.summonSec > 0) effs.push(`<span class="p-eff-chip" style="color:#f8fafc;">🚽 ${opts.summonSec}с</span>`);
+
+    const effHtml = effs.length ? `<div class="p-plate-effects">${effs.join('')}</div>` : '';
+    const nameHtml = opts.name ? `<div class="p-plate-name" style="color:${opts.nameColor || '#fca5a5'};">${opts.name}</div>` : '';
+    const topBlock = `<div class="p-plate-top" style="left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;">
+      ${effHtml}${nameHtml}
+      <div class="p-plate-bar-wrap">
+        <div class="p-plate-bar-fill ${fillCls}" style="width:${pct.toFixed(1)}%;"></div>
+        <div class="p-plate-bar-txt">🛡 ${dur} / ${maxDur}</div>
+      </div>
+    </div>`;
+
+    const botBlock = (typeof opts.lives === 'number' && opts.lives > 0)
+      ? `<div class="p-plate-bottom" style="left:${leftPct.toFixed(2)}%;top:${botPct.toFixed(2)}%;">❤ ${opts.lives}</div>`
+      : '';
+
+    return topBlock + botBlock;
+  }
+
   function syncCombatDOM() {
     const mySt = (combat.isCoop && MP.role === 'guest' && combat.guestShieldState) ? combat.guestShieldState : combat.shieldState;
     const mySpec = (combat.isCoop && MP.role === 'guest' && combat.guestShieldSpec) ? combat.guestShieldSpec : combat.shieldSpec;
@@ -5846,32 +5880,52 @@
     const maxDur = mySt.maxDurability;
     document.getElementById('hud-left-title').textContent = `⚔ Волна ${combat.cfg.wave} / ${TOTAL_WAVES}`;
     document.getElementById('hud-left-sub').textContent = `${getBiomeForWave(combat.cfg.wave).name} • 🛡 ${mySpec.name}`;
-    document.getElementById('hud-shield-wrap').classList.remove('hidden');
-    document.getElementById('hud-dur-val').textContent = `${Number(dur.toFixed(1))} / ${Number(maxDur.toFixed(1))}`;
-    const durBar = document.getElementById('hud-dur-bar');
-    durBar.style.width = `${Math.max(0, Math.min(100, (dur / maxDur) * 100))}%`;
-    durBar.classList.toggle('danger', dur <= maxDur * 0.25);
-    durBar.classList.toggle('poison', dur > maxDur * 0.25 && mySt.poisonTicks > 0);
-    durBar.style.background = '';
+    // Shield durability, effects, and extra lives live cleanly over each player on the arena!
+    document.getElementById('hud-shield-wrap').classList.add('hidden');
+    document.getElementById('hud-status-pills').innerHTML = '';
 
-    const pills = [];
-    if (mySt.poisonTicks > 0) pills.push(`<div class="hud-pill" style="color:#4ade80;"><span>☠ Яд на щите</span><strong>-${mySt.poisonTicks}</strong></div>`);
-    if (combat.isCoop && combat.guestShieldState) {
-      const partnerState = MP.role === 'guest' ? combat.shieldState : combat.guestShieldState;
-      const partnerName = MP.role === 'guest'
-        ? `${MP.getHostName()} (${combat.shieldSpec.name})`
-        : `${MP.getGuestName()} (${combat.guestShieldSpec ? combat.guestShieldSpec.name : 'Щит'})`;
-      updateOnlineTopBar(partnerName, partnerState.durability, partnerState.maxDurability, true, null);
-      pills.push(`<div class="hud-pill" style="color:#fef08a;"><span>❤ Жизнь команды</span><strong>${combat.teamLives}</strong></div>`);
+    const plates = [];
+    const p1 = combat.player;
+    plates.push(renderPlayerPlateHtml({
+      x: p1.x,
+      y: p1.y,
+      name: combat.isCoop ? MP.getHostName() : '',
+      nameColor: '#fca5a5',
+      isSecond: false,
+      dur: combat.shieldState.durability,
+      maxDur: combat.shieldState.maxDurability,
+      poisonTicks: combat.shieldState.poisonTicks,
+      frostActive: p1.frostTimer > 0,
+      dmgTimer: combat.buffs.damageTimer,
+      spdTimer: combat.buffs.speedTimer,
+      shTimer: combat.buffs.shieldTimer,
+      summonSec: combat.shieldSpec.summonIntervalSec > 0 ? Math.ceil(combat.summonTimer) : 0,
+      lives: combat.isCoop ? combat.teamLives : (p1.extraLives || 0),
+    }));
+
+    if (combat.isCoop && combat.guest && combat.guestShieldState) {
+      const g1 = combat.guest;
+      plates.push(renderPlayerPlateHtml({
+        x: g1.x,
+        y: g1.y,
+        name: MP.getGuestName(),
+        nameColor: '#7dd3fc',
+        isSecond: true,
+        dur: combat.guestShieldState.durability,
+        maxDur: combat.guestShieldState.maxDurability,
+        poisonTicks: combat.guestShieldState.poisonTicks,
+        frostActive: g1.frostTimer > 0,
+        dmgTimer: combat.buffs.damageTimer,
+        spdTimer: combat.buffs.speedTimer,
+        shTimer: combat.buffs.shieldTimer,
+        summonSec: 0,
+        lives: combat.teamLives,
+      }));
+      updateOnlineTopBar('Кооператив', 0, 0, false, null);
     } else {
       uiMpTopBar.classList.add('hidden');
-      if (combat.player.extraLives > 0) pills.push(`<div class="hud-pill" style="color:#fef08a;"><span>❤ Доп. жизнь</span><strong>+${combat.player.extraLives}</strong></div>`);
     }
-    if (combat.shieldSpec.summonIntervalSec > 0) pills.push(`<div class="hud-pill" style="color:#f8fafc;"><span>🚽 Скибиди</span><strong>${Math.ceil(combat.summonTimer)} с</strong></div>`);
-    if (combat.buffs.damageTimer > 0) pills.push(`<div class="hud-pill" style="color:#fef08a;"><span>🔥 Урон ×2</span><strong>${Math.ceil(combat.buffs.damageTimer)} с</strong></div>`);
-    if (combat.buffs.speedTimer > 0) pills.push(`<div class="hud-pill" style="color:#7dd3fc;"><span>⚡ Скорость</span><strong>${Math.ceil(combat.buffs.speedTimer)} с</strong></div>`);
-    if (combat.buffs.shieldTimer > 0) pills.push(`<div class="hud-pill" style="color:#6ee7b7;"><span>🛡 Щит +30°</span><strong>${Math.ceil(combat.buffs.shieldTimer)} с</strong></div>`);
-    document.getElementById('hud-status-pills').innerHTML = pills.join('');
+    uiPlayerPlates.innerHTML = plates.join('');
 
     const boss = combat.enemies.find((e) => e.isBoss) || combat.enemies.find((e) => e.isElite);
     const bossWrap = document.getElementById('hud-boss-wrap');
