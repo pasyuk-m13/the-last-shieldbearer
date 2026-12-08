@@ -206,14 +206,14 @@
             </div>
             <div class="mp-players">
               <div class="mp-player-card host">
-                <div style="font-weight:800;color:#fca5a5;">Хост (Красный)</div>
+                <div id="mp-host-title" style="font-weight:800;color:#fca5a5;">Shieldbearer</div>
                 <div id="mp-host-info" style="color:#d1d6df;margin-top:3px;">Обычный щит</div>
                 <div id="mp-host-rank"></div>
                 <select id="mp-host-shield-sel" class="mp-shield-sel hidden" title="Сменить щит"></select>
               </div>
               <div class="mp-player-card guest">
-                <div style="font-weight:800;color:#7dd3fc;">Гость (Синий)</div>
-                <div id="mp-guest-info" style="color:#9aa4b2;margin-top:3px;">Ожидание игрока...</div>
+                <div id="mp-guest-title" style="font-weight:800;color:#7dd3fc;">Ожидание игрока...</div>
+                <div id="mp-guest-info" style="color:#9aa4b2;margin-top:3px;">—</div>
                 <div id="mp-guest-rank"></div>
                 <select id="mp-guest-shield-sel" class="mp-shield-sel hidden" title="Сменить щит"></select>
               </div>
@@ -389,6 +389,13 @@
           </div>
         </div>
         <div class="set-row">
+          <span>Никнейм</span>
+          <div class="set-ctrl">
+            <span id="set-nick-val" style="font-size:12px;color:#ffc966;font-weight:700;">Shieldbearer</span>
+            <button id="btn-nick-edit" class="btn-sm">Сменить</button>
+          </div>
+        </div>
+        <div class="set-row">
           <span>Сохранения и прогресс</span>
           <div class="set-ctrl">
             <button id="btn-save-open" class="btn-sm btn-gold">Код сохранения</button>
@@ -416,6 +423,18 @@
         <div class="modal-actions">
           <button id="btn-save-import" class="btn-main" style="padding:8px 18px;font-size:13px;min-width:140px;">Загрузить</button>
           <button id="btn-save-close" class="btn-sec" style="padding:8px 18px;font-size:13px;min-width:110px;">Закрыть</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Startup Nickname Modal -->
+    <div id="ui-nick-modal" class="modal-layer hidden" style="z-index:35;">
+      <div class="modal-card" style="max-width:380px;">
+        <h2 style="color:#ffc966;">ВВЕДИ СВОЙ НИКНЕЙМ</h2>
+        <p style="margin-bottom:12px;">Твоё имя будет отображаться в игре и в мультиплеере вместо «Хост» и «Гость».</p>
+        <input id="nick-input" class="mp-input" maxlength="18" placeholder="Shieldbearer" style="width:100%;text-transform:none;text-align:center;font-size:15px;padding:9px 12px;margin-bottom:14px;">
+        <div class="modal-actions">
+          <button id="btn-nick-confirm" class="btn-main" style="min-width:160px;">Продолжить</button>
         </div>
       </div>
     </div>

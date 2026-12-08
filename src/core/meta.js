@@ -53,6 +53,7 @@ const ACHIEVEMENTS = [
 function createInitialSave() {
   return {
     version: 1,
+    playerName: '',
     coins: 0,
     currentWave: 1,
     highestWaveReached: 1,
@@ -118,6 +119,11 @@ function calcEloDelta(myRating, oppRating, outcome) {
   }
   const rawLoss = Math.round(20 + (expected - 0.5) * 24);
   return -Math.max(10, Math.min(32, rawLoss));
+}
+
+function getDisplayPlayerName(save) {
+  const n = save && typeof save.playerName === 'string' ? save.playerName.trim() : '';
+  return n || 'Shieldbearer';
 }
 
 function areAchievementsUnlocked(save) {
@@ -248,6 +254,7 @@ function deserializeSave(raw) {
       seenDialogues: Array.isArray(parsed.seenDialogues) ? parsed.seenDialogues : [],
       discoveredMonsters: Array.isArray(parsed.discoveredMonsters) ? parsed.discoveredMonsters : [],
       discoveredBalls: Array.isArray(parsed.discoveredBalls) ? parsed.discoveredBalls : [],
+      playerName: typeof parsed.playerName === 'string' ? parsed.playerName.trim().slice(0, 18) : '',
       pvpRating: typeof parsed.pvpRating === 'number' ? Math.max(0, Math.round(parsed.pvpRating)) : 1000,
       pvpStats: {
         streak: (parsed.pvpStats && parsed.pvpStats.streak) || 0,

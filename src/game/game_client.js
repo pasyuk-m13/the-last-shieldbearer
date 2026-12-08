@@ -320,6 +320,7 @@
   const uiResetModal = document.getElementById('ui-reset-modal');
   const uiSaveModal = document.getElementById('ui-save-modal');
   const uiSettingsModal = document.getElementById('ui-settings-modal');
+  const uiNickModal = document.getElementById('ui-nick-modal');
   const frameEl = document.querySelector('.frame');
   const uiHud = document.getElementById('ui-hud');
   const uiCountdown = document.getElementById('ui-countdown');
@@ -824,7 +825,7 @@
     const info = document.getElementById('menu-progress-pill');
     if (info) {
       const sh = getShieldSpec(save.equippedShield);
-      info.textContent = `Волна ${save.currentWave} / ${TOTAL_WAVES}  •  Монеты: ${save.coins}  •  ${sh ? sh.name : 'Обычный щит'}`;
+      info.textContent = `${getDisplayPlayerName(save)}  •  Волна ${save.currentWave} / ${TOTAL_WAVES}  •  Монеты: ${save.coins}  •  ${sh ? sh.name : 'Обычный щит'}`;
     }
   }
 
@@ -1098,12 +1099,21 @@
       const prof = this.role === 'host' ? this.guestProfile : this.hostProfile;
       return (prof && typeof prof.pvpRating === 'number') ? prof.pvpRating : 1000;
     },
+    getHostName() {
+      if (this.role === 'host') return getDisplayPlayerName(save);
+      return (this.hostProfile && this.hostProfile.name) ? this.hostProfile.name : 'Shieldbearer';
+    },
+    getGuestName() {
+      if (this.role === 'guest') return getDisplayPlayerName(save);
+      return (this.guestProfile && this.guestProfile.name) ? this.guestProfile.name : 'Игрок 2';
+    },
     getLocalProfile() {
       const wLvl = getEquippedWidthLevel(save);
       const dLvl = getEquippedDurabilityLevel(save);
       const aLvl = getEquippedAbilityLevel(save);
       const sh = getEffectiveShieldStats(save.equippedShield, dLvl, aLvl);
       return {
+        name: getDisplayPlayerName(save),
         shieldId: save.equippedShield,
         shieldName: sh.name,
         widthLvl: wLvl,
@@ -1764,9 +1774,13 @@
     };
     modeDesc.textContent = descs[MP.mode] || descs.coop;
 
+    const hostTitleEl = document.getElementById('mp-host-title');
+    const guestTitleEl = document.getElementById('mp-guest-title');
     const myProf = MP.getLocalProfile();
     if (MP.role === 'guest') {
       const hp = MP.hostProfile;
+      hostTitleEl.textContent = MP.getHostName();
+      guestTitleEl.textContent = `${myProf.name} (вы)`;
       hostInfo.textContent = hp ? `${hp.shieldName} (пр. ${hp.maxDur})` : 'Подключён';
       hostRank.innerHTML = hp ? renderRankBadgeHtml(hp.pvpRating) : '';
       guestInfo.textContent = `${myProf.shieldName} (пр. ${myProf.maxDur}) • ${MP.guestReady ? 'ГОТОВ ✓' : 'не готов'}`;
@@ -1779,6 +1793,7 @@
       btnReady.disabled = !MP.connected;
       btnReady.textContent = MP.guestReady ? 'Готов ✓ (Отменить)' : 'Готов!';
     } else {
+      hostTitleEl.textContent = `${myProf.name} (вы)`;
       hostInfo.textContent = `${myProf.shieldName} (пр. ${myProf.maxDur})`;
       hostRank.innerHTML = renderRankBadgeHtml(myProf.pvpRating);
       hostSel.classList.remove('hidden');
@@ -1786,12 +1801,14 @@
       guestSel.classList.add('hidden');
       if (MP.connected) {
         const gp = MP.guestProfile;
+        guestTitleEl.textContent = MP.getGuestName();
         guestInfo.textContent = gp
           ? `${gp.shieldName} (пр. ${gp.maxDur}) • ${MP.guestReady ? 'ГОТОВ ✓' : 'ждём готовности'}`
           : 'Подключён!';
         guestRank.innerHTML = gp ? renderRankBadgeHtml(gp.pvpRating) : '';
       } else {
-        guestInfo.textContent = 'Ожидание игрока...';
+        guestTitleEl.textContent = 'Ожидание игрока...';
+        guestInfo.textContent = '—';
         guestRank.innerHTML = '';
       }
       btnStart.classList.remove('hidden');
@@ -2062,7 +2079,7 @@
         : 'Локальный тест — без изменения рейтинга.';
       showResultOverlay(
         won ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ!',
-        `${won ? 'Ты победил Хоста!' : 'Хост оказался быстрее.'} ${rTxt}`,
+        `${won ? `Ты победил ${MP.getHostName()}!` : `${MP.getHostName()} оказался быстрее.`} ${rTxt}`,
         won ? '#ffc966' : '#ff8a93',
         buildPostMatchButtons('Реванш')
       );
@@ -2075,7 +2092,7 @@
         ? `Рейтинг: ${rRes.delta >= 0 ? '+' : ''}${rRes.delta} ELO (теперь ${rRes.newRating}, ${rRes.rank.name}).`
         : (MP.transportKind === 'bc' ? 'Локальный тест — без изменения рейтинга.' : 'Фановый режим — без изменения рейтинга.');
       showResultOverlay(
-        won ? 'ТЫ ЧЕМПИОН ДУЭЛИ!' : 'ПОБЕДИЛ ХОСТ!',
+        won ? `ПОБЕДИЛ ${MP.getGuestName().toUpperCase()}!` : `ПОБЕДИЛ ${MP.getHostName().toUpperCase()}!`,
         `Счёт ${ev.hostScore} : ${ev.guestScore}. ${rTxt}`,
         won ? '#ffc966' : '#ff8a93',
         buildPostMatchButtons('Реванш')
@@ -2230,7 +2247,7 @@
         ? `Рейтинг: ${rRes.delta >= 0 ? '+' : ''}${rRes.delta} ELO (теперь ${rRes.newRating}, ${rRes.rank.name}).`
         : (MP.transportKind === 'bc' ? 'Локальный тест — без изменения рейтинга.' : 'Фановый режим — без изменения рейтинга.');
       showResultOverlay(
-        won ? 'ТЫ ЧЕМПИОН ДУЭЛИ!' : 'ПОБЕДИЛ ГОСТЬ!',
+        won ? `ПОБЕДИЛ ${MP.getHostName().toUpperCase()}!` : `ПОБЕДИЛ ${MP.getGuestName().toUpperCase()}!`,
         `Счёт ${pvpDuel.hostScore} : ${pvpDuel.guestScore}. ${rTxt}`,
         won ? '#ffc966' : '#ff8a93',
         buildPostMatchButtons('Реванш', () => { MP.send({ t: 'return_lobby' }); setScreen('mp_lobby'); })
@@ -2244,7 +2261,7 @@
     pvpDuel.balls = [];
     pvpDuel.countdown = 2.0;
     pvpDuel.spawnTimer = 1.2;
-    addFloatingText(pvpDuel.floatingTexts, pvpDuel.midX, ARENA.top + 40, `РАУНД: ${roundWinner === 'host' ? 'ХОСТ' : 'ГОСТЬ'}!`, '#ffc966');
+    addFloatingText(pvpDuel.floatingTexts, pvpDuel.midX, ARENA.top + 40, `РАУНД: ${roundWinner === 'host' ? MP.getHostName() : MP.getGuestName()}!`, '#ffc966');
     MP.send({ t: 'event', kind: 'sfx', name: 'win' });
     SFX.win();
   }
@@ -2508,12 +2525,21 @@
     // Sync HUD & top partner/opponent strip for PvP Duel
     const mySh = MP.role === 'guest' ? pvpDuel.guestShield : pvpDuel.hostShield;
     const oppSh = MP.role === 'guest' ? pvpDuel.hostShield : pvpDuel.guestShield;
-    const oppLabel = MP.role === 'guest' ? 'Хост (Красный)' : 'Гость (Синий)';
+    ctx.save();
+    ctx.font = 'bold 6px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fca5a5';
+    ctx.fillText(MP.getHostName(), Math.round(h.x), Math.round(h.y - 16));
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillText(MP.getGuestName(), Math.round(g.x), Math.round(g.y - 16));
+    ctx.restore();
+
+    const oppLabel = MP.role === 'guest' ? MP.getHostName() : MP.getGuestName();
     const tag = MP.transportKind === 'bc' ? 'Локальный тест — без рейтинга' : (pvpDuel.fairMode ? 'Рейтинговый' : 'Свои прокачки (Фан)');
     updateOnlineTopBar(oppLabel, oppSh.durability, oppSh.maxDurability, true, tag);
 
     document.getElementById('hud-left-title').textContent = `Дуэль • Раунд ${pvpDuel.round}`;
-    document.getElementById('hud-left-sub').textContent = `Счёт: Хост ${pvpDuel.hostScore} — ${pvpDuel.guestScore} Гость`;
+    document.getElementById('hud-left-sub').textContent = `${MP.getHostName()} ${pvpDuel.hostScore} — ${pvpDuel.guestScore} ${MP.getGuestName()}`;
     document.getElementById('hud-shield-wrap').classList.remove('hidden');
     document.getElementById('hud-dur-val').textContent = `${Number(mySh.durability.toFixed(1))} / ${Number(mySh.maxDurability.toFixed(1))}`;
     document.getElementById('hud-dur-bar').style.width = `${Math.max(0, Math.min(100, (mySh.durability / mySh.maxDurability) * 100))}%`;
@@ -4304,7 +4330,7 @@
         : 'Локальный тест — без изменения рейтинга.';
       showResultOverlay(
         won ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ!',
-        `${won ? 'Ты победил Гостя!' : 'Гость оказался сильнее.'} ${rTxt}`,
+        `${won ? `Ты победил ${MP.getGuestName()}!` : `${MP.getGuestName()} оказался сильнее.`} ${rTxt}`,
         won ? '#ffc966' : '#ff8a93',
         buildPostMatchButtons('Реванш', () => { MP.send({ t: 'return_lobby' }); setScreen('mp_lobby'); })
       );
@@ -5779,9 +5805,9 @@
       ctx.font = 'bold 6px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fca5a5';
-      ctx.fillText(MP.role === 'host' ? 'ВЫ' : 'ХОСТ', Math.round(p.x), Math.round(p.y - 16));
+      ctx.fillText(MP.getHostName(), Math.round(p.x), Math.round(p.y - 16));
       ctx.fillStyle = '#7dd3fc';
-      ctx.fillText(MP.role === 'guest' ? 'ВЫ' : 'ГОСТЬ', Math.round(g.x), Math.round(g.y - 16));
+      ctx.fillText(MP.getGuestName(), Math.round(g.x), Math.round(g.y - 16));
       ctx.restore();
     }
 
@@ -5833,8 +5859,8 @@
     if (combat.isCoop && combat.guestShieldState) {
       const partnerState = MP.role === 'guest' ? combat.shieldState : combat.guestShieldState;
       const partnerName = MP.role === 'guest'
-        ? `Хост (${combat.shieldSpec.name})`
-        : `Гость (${combat.guestShieldSpec ? combat.guestShieldSpec.name : 'Щит'})`;
+        ? `${MP.getHostName()} (${combat.shieldSpec.name})`
+        : `${MP.getGuestName()} (${combat.guestShieldSpec ? combat.guestShieldSpec.name : 'Щит'})`;
       updateOnlineTopBar(partnerName, partnerState.durability, partnerState.maxDurability, true, null);
       pills.push(`<div class="hud-pill" style="color:#fef08a;"><span>❤ Жизнь команды</span><strong>${combat.teamLives}</strong></div>`);
     } else {
@@ -5979,7 +6005,15 @@
     const diffNames = { easy: 'Лёгкий бот', medium: 'Средний бот', hard: 'Сложный бот', local2p: '2 игрока (1 ПК)' };
     if (minigame.opponentType === 'net') {
       document.getElementById('hud-left-sub').textContent = 'Онлайн-дуэль • Рейтинг';
-      const oppName = MP.role === 'guest' ? 'Хост (Красный)' : 'Гость (Синий)';
+      ctx.save();
+      ctx.font = 'bold 6px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#93c5fd';
+      ctx.fillText(MP.getHostName(), Math.round(p1.x), Math.round(p1.y - 16));
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillText(MP.getGuestName(), Math.round(p2.x), Math.round(p2.y - 16));
+      ctx.restore();
+      const oppName = MP.role === 'guest' ? MP.getHostName() : MP.getGuestName();
       const tag = MP.transportKind === 'bc' ? 'Локальный тест — без рейтинга' : 'Рейтинговый';
       updateOnlineTopBar(oppName, 0, 0, false, tag);
     } else {
@@ -6861,6 +6895,38 @@
 
   const saveExportEl = document.getElementById('save-code-export');
   const saveImportEl = document.getElementById('save-code-import');
+  function openNicknameModal() {
+    const inp = document.getElementById('nick-input');
+    inp.value = save.playerName || '';
+    uiNickModal.classList.remove('hidden');
+    setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 40);
+  }
+
+  function confirmNickname() {
+    SFX.unlock();
+    SFX.ready();
+    const inp = document.getElementById('nick-input');
+    const clean = String(inp.value || '').trim().slice(0, 18);
+    save.playerName = clean || 'Shieldbearer';
+    persistSave(save);
+    uiNickModal.classList.add('hidden');
+    const setNickEl = document.getElementById('set-nick-val');
+    if (setNickEl) setNickEl.textContent = getDisplayPlayerName(save);
+    renderMenuStatus();
+    if (MP.connected) MP.syncLobbyNow();
+    if (screen === 'mp_lobby') renderMpLobby();
+  }
+
+  document.getElementById('btn-nick-confirm').addEventListener('click', confirmNickname);
+  document.getElementById('nick-input').addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); confirmNickname(); }
+  });
+  document.getElementById('btn-nick-edit').addEventListener('click', () => {
+    SFX.modalOpen();
+    uiSettingsModal.classList.add('hidden');
+    openNicknameModal();
+  });
+
   document.getElementById('btn-settings-open').addEventListener('click', () => {
     SFX.unlock();
     SFX.modalOpen();
@@ -6868,6 +6934,8 @@
       paused = true;
     }
     unlockMouseInGame();
+    const setNickEl = document.getElementById('set-nick-val');
+    if (setNickEl) setNickEl.textContent = getDisplayPlayerName(save);
     uiSettingsModal.classList.remove('hidden');
   });
 
@@ -7008,6 +7076,9 @@
   window.addEventListener('load', () => {
     hydrateFromIndexedDB();
     setScreen('menu');
+    if (!save.playerName) {
+      openNicknameModal();
+    }
     lastTime = performance.now();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(loop);
