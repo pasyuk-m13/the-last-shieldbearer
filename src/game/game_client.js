@@ -1798,6 +1798,27 @@
       btnReady.classList.add('hidden');
       btnStart.disabled = !MP.connected;
     }
+
+    // Update in-lobby shield upgrade buttons
+    const upgCoinsEl = document.getElementById('mp-upg-coins');
+    const bW = document.getElementById('btn-mp-upg-width');
+    const bD = document.getElementById('btn-mp-upg-dur');
+    const bA = document.getElementById('btn-mp-upg-abil');
+    if (upgCoinsEl && bW && bD && bA) {
+      const wLvl = getEquippedWidthLevel(save);
+      const dLvl = getEquippedDurabilityLevel(save);
+      const aLvl = getEquippedAbilityLevel(save);
+      const wCost = getWidthUpgradeCost(wLvl);
+      const dCost = getDurabilityUpgradeCost(dLvl);
+      const aCost = getAbilityUpgradeCost(aLvl);
+      upgCoinsEl.textContent = `🪙 ${save.coins} м.`;
+      if (wLvl >= MAX_WIDTH_LEVEL) { bW.textContent = 'Ширина MAX'; bW.disabled = true; }
+      else { bW.textContent = `Шир. +${getWidthStep(wLvl)}° (${wCost}м)`; bW.disabled = save.coins < wCost; }
+      if (dLvl >= MAX_DURABILITY_LEVEL) { bD.textContent = 'Прочн. MAX'; bD.disabled = true; }
+      else { bD.textContent = `Прочн. +${getDurabilityStep(dLvl)} (${dCost}м)`; bD.disabled = save.coins < dCost; }
+      if (aLvl >= MAX_ABILITY_LEVEL) { bA.textContent = 'Абилка MAX'; bA.disabled = true; }
+      else { bA.textContent = `Абил. ур.${aLvl + 1} (${aCost}м)`; bA.disabled = save.coins < aCost; }
+    }
   }
 
   function updateOnlineTopBar(partnerName, curDur, maxDur, showDur, extraTag) {
@@ -1941,7 +1962,11 @@
       combat.player.walkPhase = snap.p[7];
       combat.player.invulnTimer = snap.p[8] ? 0.2 : 0;
     }
-    if (snap.g && combat.guest) {
+    if (snap.g) {
+      if (!combat.guest) {
+        const myProf = MP.getLocalProfile();
+        combat.guest = { x: snap.g[0], y: snap.g[1], r: 7, aimAngle: snap.g[2], arcRad: getShieldArcRadians(myProf.widthLvl), shieldRadius: 15, extraLives: 0, invulnTimer: 0, walkPhase: 0, isMoving: false };
+      }
       combat.guest.x = snap.g[0];
       combat.guest.y = snap.g[1];
       combat.guest.aimAngle = Math.atan2(mouse.aimDy, mouse.aimDx);
@@ -1997,6 +2022,10 @@
     } else if (ev.kind === 'float' && (combat || pvpDuel)) {
       const list = screen === 'pvp_duel' && pvpDuel ? pvpDuel.floatingTexts : (combat ? combat.floatingTexts : null);
       if (list) addFloatingText(list, ev.x, ev.y, ev.text, ev.color);
+    } else if (ev.kind === 'shatter' && (combat || pvpDuel)) {
+      const list = screen === 'pvp_duel' && pvpDuel ? pvpDuel.particles : (combat ? combat.particles : null);
+      const bSpec = getBallSpec(ev.ballId) || getBallSpec('normal');
+      if (list) spawnBallShatter(list, ev.x, ev.y, bSpec, false);
     } else if (ev.kind === 'coop_win') {
       save.coins += ev.waveCoins || 0;
       if (ev.craftDrop) save.materials[ev.craftDrop] = (save.materials[ev.craftDrop] || 0) + 1;
@@ -2067,6 +2096,9 @@
       p2: [Math.round(p2.x), Math.round(p2.y), Number(p2.angle.toFixed(3)), p2.isMoving ? 1 : 0, Number((p2.walkPhase || 0).toFixed(2))],
       b: [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy)],
       rc: minigame.rallyCount || 0,
+      ps: minigame.playerScore || 0,
+      os: minigame.opponentScore || 0,
+      pr: Number((minigame.progress || 0).toFixed(2)),
     };
   }
 
@@ -2098,6 +2130,9 @@
     minigame.ball.vx = snap.b[2];
     minigame.ball.vy = snap.b[3];
     minigame.rallyCount = snap.rc || 0;
+    if (typeof snap.ps === 'number') minigame.playerScore = snap.ps;
+    if (typeof snap.os === 'number') minigame.opponentScore = snap.os;
+    if (typeof snap.pr === 'number') minigame.progress = snap.pr;
   }
 
   // === PVP MODE: DUEL OF SHIELDBEARERS (1v1 split arena, fair mode / custom, ELO rating) ===
@@ -2312,6 +2347,7 @@
         continue;
       }
       if (!b.alive) {
+        spawnBallShatter(pvpDuel.particles, b.x, b.y, b.spec, true);
         pvpDuel.balls.splice(i, 1);
         continue;
       }
@@ -2335,6 +2371,7 @@
             return 'ended';
           }
           if (dRes.brokenOnShield || dRes.exploded) {
+            spawnBallShatter(pvpDuel.particles, b.x, b.y, b.spec, true);
             pvpDuel.balls.splice(i, 1);
             if (dRes.exploded) {
               SFX.bomb();
@@ -2365,6 +2402,14 @@
       }
     }
 
+    for (let i = pvpDuel.particles.length - 1; i >= 0; i--) {
+      const pt = pvpDuel.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.drag) { pt.vx *= Math.pow(0.18, dt); pt.vy *= Math.pow(0.18, dt); }
+      pt.life -= dt;
+      if (pt.life <= 0) pvpDuel.particles.splice(i, 1);
+    }
     for (let i = pvpDuel.floatingTexts.length - 1; i >= 0; i--) {
       pvpDuel.floatingTexts[i].y -= 18 * dt;
       pvpDuel.floatingTexts[i].life -= dt;
@@ -2440,6 +2485,25 @@
     const g = pvpDuel.guest;
     drawPixelKnight(h.x, h.y, h.aimAngle, h.arcRad, h.shieldRadius, pvpDuel.hostSpec, null, h.walkPhase, h.isMoving);
     drawPixelKnight(g.x, g.y, g.aimAngle, g.arcRad, g.shieldRadius, pvpDuel.guestSpec, '#1d4ed8', g.walkPhase, g.isMoving);
+    for (const pt of pvpDuel.particles) {
+      if (pt.kind === 'ring') {
+        const prog = 1 - Math.max(0, pt.life / Math.max(0.01, pt.maxLife));
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - prog);
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r + (pt.maxR - pt.r) * prog, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / Math.max(0.01, pt.maxLife)));
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+        ctx.restore();
+      }
+    }
 
     // Sync HUD & top partner/opponent strip for PvP Duel
     const mySh = MP.role === 'guest' ? pvpDuel.guestShield : pvpDuel.hostShield;
@@ -3112,6 +3176,42 @@
     }
   }
 
+  function spawnBallShatter(list, x, y, spec, syncToGuest) {
+    if (!list) return;
+    const sp = spec || { id: 'normal', color: '#9aa4b2', accent: '#ffffff', radius: 4 };
+    const count = sp.radius >= 6 ? 18 : 13;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const spd = 48 + Math.random() * 92;
+      const col = i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? sp.accent : sp.color);
+      list.push({
+        x: x + (Math.random() - 0.5) * 3,
+        y: y + (Math.random() - 0.5) * 3,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        drag: 0.9,
+        life: 0.24 + Math.random() * 0.24,
+        maxLife: 0.48,
+        color: col,
+        size: i % 4 === 0 ? 3 : 2,
+      });
+    }
+    list.push({
+      kind: 'ring',
+      x, y,
+      vx: 0, vy: 0,
+      r: Math.max(3, sp.radius || 4),
+      maxR: (sp.radius || 4) * 3.4 + 6,
+      life: 0.22,
+      maxLife: 0.22,
+      color: sp.accent || '#ffffff',
+      size: 2,
+    });
+    if (syncToGuest && MP.role === 'host' && MP.connected) {
+      MP.send({ t: 'event', kind: 'shatter', x: Math.round(x), y: Math.round(y), ballId: sp.id || 'normal' });
+    }
+  }
+
   function addFloatingText(list, x, y, text, color) {
     list.push({ x, y, text, color: color || '#ffc966', life: 0.85 });
   }
@@ -3265,6 +3365,16 @@
     }
   }
 
+  function getNearestPlayer(x, y) {
+    if (!combat) return null;
+    const p = combat.player;
+    if (!combat.isCoop || !combat.guest) return p;
+    const g = combat.guest;
+    const dp = Math.hypot(p.x - x, p.y - y);
+    const dg = Math.hypot(g.x - x, g.y - y);
+    return dg < dp ? g : p;
+  }
+
   function getCoopChronosFactor() {
     if (!combat || !combat.isCoop) return null;
     let factor = 1.0;
@@ -3284,6 +3394,14 @@
       for (const b of combat.balls) {
         b.x += b.vx * dt;
         b.y += b.vy * dt;
+      }
+      for (let i = combat.particles.length - 1; i >= 0; i--) {
+        const pt = combat.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        if (pt.drag) { pt.vx *= Math.pow(0.18, dt); pt.vy *= Math.pow(0.18, dt); }
+        pt.life -= dt;
+        if (pt.life <= 0) combat.particles.splice(i, 1);
       }
       for (let i = combat.floatingTexts.length - 1; i >= 0; i--) {
         combat.floatingTexts[i].y -= 18 * dt;
@@ -3550,10 +3668,11 @@
         e.moveTimer = (e.moveTimer || 0) - dt;
         const cxA = (ARENA.left + ARENA.right) / 2;
         const cyA = (ARENA.top + ARENA.bottom) / 2;
+        const targetPl = getNearestPlayer(e.x, e.y) || p;
         if (e.bossMove === 'charge_slam') {
           if (e.moveTimer <= 0) {
             e.moveTimer = 3.6;
-            const ang = Math.atan2(p.y - e.y, p.x - e.x);
+            const ang = Math.atan2(targetPl.y - e.y, targetPl.x - e.x);
             e.vx = Math.cos(ang) * 46;
             e.vy = Math.sin(ang) * 46;
             spawnParticles(combat.particles, e.x, e.y, '#fbbf24', 8, 55);
@@ -3575,7 +3694,7 @@
               [ARENA.right - 26, ARENA.top + 26],
               [ARENA.left + 26, ARENA.bottom - 26],
               [ARENA.right - 26, ARENA.bottom - 26],
-            ].filter(([cx, cy]) => Math.hypot(cx - p.x, cy - p.y) > 55);
+            ].filter(([cx, cy]) => Math.hypot(cx - targetPl.x, cy - targetPl.y) > 55);
             const pick = corners[Math.floor(Math.random() * corners.length)] || [ARENA.left + 26, ARENA.top + 26];
             spawnParticles(combat.particles, e.x, e.y, '#c4b5fd', 10, 60);
             e.x = pick[0];
@@ -3593,7 +3712,7 @@
         } else if (e.bossMove === 'duelist_dash') {
           if (e.moveTimer <= 0) {
             e.moveTimer = 2.8;
-            const ang = Math.atan2(p.y - e.y, p.x - e.x) + (Math.random() > 0.5 ? 1.1 : -1.1);
+            const ang = Math.atan2(targetPl.y - e.y, targetPl.x - e.x) + (Math.random() > 0.5 ? 1.1 : -1.1);
             e.vx = Math.cos(ang) * 46;
             e.vy = Math.sin(ang) * 46;
           } else {
@@ -3661,19 +3780,20 @@
           }
         }
       } else {
+        const mobTarget = getNearestPlayer(e.x, e.y) || p;
         if (e.isElite && e.eliteStyle === 'dash_barrage') {
           e.specialTimer = (e.specialTimer || 2.0) - dt;
           if (e.specialTimer <= 0) {
             e.specialTimer = 2.4;
-            const ang = Math.atan2(p.y - e.y, p.x - e.x) + (Math.random() > 0.5 ? 0.7 : -0.7);
+            const ang = Math.atan2(mobTarget.y - e.y, mobTarget.x - e.x) + (Math.random() > 0.5 ? 0.7 : -0.7);
             e.vx = Math.cos(ang) * 76;
             e.vy = Math.sin(ang) * 76;
             spawnParticles(combat.particles, e.x, e.y, '#f5a623', 8, 55);
           }
         }
         const coopChronos = getCoopChronosFactor();
-        const mobScale = coopChronos !== null ? coopChronos : getChronosSpeedScale(e, p, combat.shieldSpec);
-        const aiRes = stepMonsterAI(e, p, ARENA, dt * mobScale);
+        const mobScale = coopChronos !== null ? coopChronos : getChronosSpeedScale(e, mobTarget, combat.shieldSpec);
+        const aiRes = stepMonsterAI(e, mobTarget, ARENA, dt * mobScale);
         if (aiRes.teleported) {
           spawnParticles(combat.particles, e.x, e.y, '#c4b5fd', 10, 60);
         }
@@ -3715,7 +3835,8 @@
           burst = 2 + ph;
           e.fireTimer = Math.max(1.15, 1.75 - ph * 0.18);
         }
-        const aimToPlayer = Math.atan2(p.y - e.y, p.x - e.x);
+        const shootTarget = getNearestPlayer(e.x, e.y) || p;
+        const aimToPlayer = Math.atan2(shootTarget.y - e.y, shootTarget.x - e.x);
         const pickType = () => {
           const usePref = !e.isBoss && e.preferredBall && Math.random() < 0.6;
           return usePref ? e.preferredBall : pool[Math.floor(Math.random() * pool.length)];
@@ -3810,11 +3931,16 @@
         combat.powerups.splice(i, 1);
         continue;
       }
-      if (Math.hypot(p.x - pu.x, p.y - pu.y) < p.r + pu.r + 3) {
-        applyPowerup(combat.buffs, combat.shieldState, pu.id);
+      const picker = (Math.hypot(p.x - pu.x, p.y - pu.y) < p.r + pu.r + 3)
+        ? { pl: p, sh: combat.shieldState }
+        : (combat.isCoop && combat.guest && Math.hypot(combat.guest.x - pu.x, combat.guest.y - pu.y) < combat.guest.r + pu.r + 3
+          ? { pl: combat.guest, sh: combat.guestShieldState }
+          : null);
+      if (picker) {
+        applyPowerup(combat.buffs, picker.sh, pu.id);
         SFX.coin();
         spawnParticles(combat.particles, pu.x, pu.y, pu.spec.accent, 14, 85);
-        addFloatingText(combat.floatingTexts, p.x, p.y - 16, pu.spec.name.toUpperCase() + '!', pu.spec.accent);
+        addFloatingText(combat.floatingTexts, picker.pl.x, picker.pl.y - 16, pu.spec.name.toUpperCase() + '!', pu.spec.accent);
         combat.powerups.splice(i, 1);
       }
     }
@@ -3832,7 +3958,7 @@
       const speedScale = coopChronosBall !== null ? coopChronosBall : getChronosSpeedScale(b, p, combat.shieldSpec);
       b.isChronosSlowed = speedScale < 0.99;
 
-      stepSpecialBallFlight(b, p, combat.enemies, dt, speedScale);
+      stepSpecialBallFlight(b, getNearestPlayer(b.x, b.y) || p, combat.enemies, dt, speedScale);
 
       const stepRes = stepBallWallBounce(b, ARENA, dt, speedScale);
 
@@ -3887,7 +4013,7 @@
           }
           SFX.bomb();
         }
-        spawnParticles(combat.particles, b.x, b.y, b.spec.color, 6, 50);
+        spawnBallShatter(combat.particles, b.x, b.y, b.spec, true);
         combat.balls.splice(i, 1);
         continue;
       }
@@ -3946,6 +4072,7 @@
             return;
           }
           if (dRes.brokenOnShield || dRes.exploded) {
+            spawnBallShatter(combat.particles, b.x, b.y, b.spec, true);
             combat.balls.splice(i, 1);
           }
           continue;
@@ -4043,7 +4170,7 @@
           continue;
         }
         if (dRes.brokenOnShield) {
-          spawnParticles(combat.particles, b.x, b.y, b.spec.color, 10, 65);
+          spawnBallShatter(combat.particles, b.x, b.y, b.spec, true);
           combat.balls.splice(i, 1);
           continue;
         }
@@ -4114,10 +4241,12 @@
             }
             e.hitFlash = 0.12;
             SFX.enemyHit();
-            spawnParticles(combat.particles, b.x, b.y, b.spec.accent, 10, 75);
             if (!b.spec.isPiercing) {
+              spawnBallShatter(combat.particles, b.x, b.y, b.spec, true);
               b.alive = false;
               break;
+            } else {
+              spawnParticles(combat.particles, b.x, b.y, b.spec.accent, 8, 70);
             }
           }
         }
@@ -4132,6 +4261,7 @@
       const pt = combat.particles[i];
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
+      if (pt.drag) { pt.vx *= Math.pow(0.18, dt); pt.vy *= Math.pow(0.18, dt); }
       pt.life -= dt;
       if (pt.life <= 0) combat.particles.splice(i, 1);
     }
@@ -4212,6 +4342,10 @@
 
   function updateMinigame(dt) {
     if (!minigame || minigame.winner) return;
+    if (minigame.gameId === 'hot_potato') {
+      const pr = Math.max(0, Math.min(1, minigame.progress || 0));
+      minigame.blinkPhase = (minigame.blinkPhase || 0) + dt * (5 + Math.pow(pr, 2.3) * 44);
+    }
     if (minigame.opponentType === 'net' && MP.role === 'guest') {
       minigame.opponent.angle = Math.atan2(mouse.aimDy, mouse.aimDx);
       minigame.ball.x += minigame.ball.vx * dt;
@@ -4296,6 +4430,7 @@
 
     if (minigame.gameId === 'hot_potato') {
       stepHotPotato(minigame, dt);
+      minigame.progress = Math.max(0, Math.min(1, minigame.elapsed / Math.max(0.1, minigame.fuseSec)));
       if (minigame.exploded) {
         SFX.bomb();
         spawnParticles(minigame.particles, b.x, b.y, '#ff6b6b', 28, 120);
@@ -4324,33 +4459,60 @@
         }
       }
     } else {
-      // Tennis physics
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      if (b.y - b.r < a.top) { b.y = a.top + b.r; b.vy = Math.abs(b.vy); }
-      if (b.y + b.r > a.bottom) { b.y = a.bottom - b.r; b.vy = -Math.abs(b.vy); }
-      if (b.x - b.r < a.left) { b.x = a.left + b.r; b.vx = Math.abs(b.vx); }
-      if (b.x + b.r > a.right) { b.x = a.right - b.r; b.vx = -Math.abs(b.vx); }
+      // Tennis physics: missing the ball past your side wall OR body hit awards 1 point (first to 3 wins!)
+      const scoreTennisPoint = (scorer) => {
+        if (scorer === 'player') minigame.playerScore = (minigame.playerScore || 0) + 1;
+        else minigame.opponentScore = (minigame.opponentScore || 0) + 1;
+        minigame.lastScorer = scorer;
+        spawnParticles(minigame.particles, b.x, b.y, scorer === 'player' ? '#38bdf8' : '#ff8a93', 18, 95);
+        SFX.coin();
+        if (minigame.opponentType === 'net' && MP.role === 'host') MP.send({ t: 'event', kind: 'sfx', name: 'coin' });
+        const target = minigame.maxScore || 3;
+        if (minigame.playerScore >= target) { finishMinigame('player'); return true; }
+        if (minigame.opponentScore >= target) { finishMinigame('opponent'); return true; }
+        // Reset ball to center for next serve
+        b.x = midX;
+        b.y = (a.top + a.bottom) / 2;
+        const dir = scorer === 'player' ? 1 : -1;
+        b.vx = dir * 108;
+        b.vy = (Math.random() - 0.5) * 62;
+        minigame.servePause = 0.85;
+        minigame.hitCooldown = 0.25;
+        return false;
+      };
 
-      // Racket hit (front arc) vs Body hit (kills!)
-      if (minigame.hitCooldown <= 0) {
-        if (isPointInShieldArc(p1.x, p1.y, p1.angle, Math.PI * 0.62, 14, b.x, b.y, b.r)) {
-          stepTennisHit(minigame, 'player', p1.angle);
-          minigame.hitCooldown = 0.16;
-          SFX.deflect();
-          spawnParticles(minigame.particles, b.x, b.y, '#ffffff', 6, 65);
-        } else if (isPointInShieldArc(p2.x, p2.y, p2.angle, Math.PI * 0.58, 14, b.x, b.y, b.r)) {
-          const err = minigame.opponentType === 'bot' ? (Math.random() - 0.5) * minigame.botProfile.aimError : 0;
-          stepTennisHit(minigame, 'opponent', Math.atan2(p1.y - p2.y, p1.x - p2.x) + err);
-          minigame.hitCooldown = 0.16;
-          SFX.deflect();
-          spawnParticles(minigame.particles, b.x, b.y, '#ffffff', 6, 65);
-        } else if (Math.hypot(b.x - p1.x, b.y - p1.y) < p1.r + b.r - 1) {
-          finishMinigame('opponent');
-          return;
-        } else if (Math.hypot(b.x - p2.x, b.y - p2.y) < p2.r + b.r - 1) {
-          finishMinigame('player');
-          return;
+      if (minigame.servePause > 0) {
+        minigame.servePause = Math.max(0, minigame.servePause - dt);
+      } else {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (b.y - b.r < a.top) { b.y = a.top + b.r; b.vy = Math.abs(b.vy); }
+        if (b.y + b.r > a.bottom) { b.y = a.bottom - b.r; b.vy = -Math.abs(b.vy); }
+
+        // Ball missed past left wall -> point for opponent; past right wall -> point for player!
+        if (b.x - b.r <= a.left) {
+          b.x = a.left + b.r;
+          if (scoreTennisPoint('opponent')) return;
+        } else if (b.x + b.r >= a.right) {
+          b.x = a.right - b.r;
+          if (scoreTennisPoint('player')) return;
+        } else if (minigame.hitCooldown <= 0) {
+          if (isPointInShieldArc(p1.x, p1.y, p1.angle, Math.PI * 0.62, 14, b.x, b.y, b.r)) {
+            stepTennisHit(minigame, 'player', p1.angle);
+            minigame.hitCooldown = 0.16;
+            SFX.deflect();
+            spawnParticles(minigame.particles, b.x, b.y, '#ffffff', 6, 65);
+          } else if (isPointInShieldArc(p2.x, p2.y, p2.angle, Math.PI * 0.58, 14, b.x, b.y, b.r)) {
+            const err = minigame.opponentType === 'bot' ? (Math.random() - 0.5) * minigame.botProfile.aimError : 0;
+            stepTennisHit(minigame, 'opponent', Math.atan2(p1.y - p2.y, p1.x - p2.x) + err);
+            minigame.hitCooldown = 0.16;
+            SFX.deflect();
+            spawnParticles(minigame.particles, b.x, b.y, '#ffffff', 6, 65);
+          } else if (Math.hypot(b.x - p1.x, b.y - p1.y) < p1.r + b.r - 1) {
+            if (scoreTennisPoint('opponent')) return;
+          } else if (Math.hypot(b.x - p2.x, b.y - p2.y) < p2.r + b.r - 1) {
+            if (scoreTennisPoint('player')) return;
+          }
         }
       }
     }
@@ -5577,7 +5739,7 @@
     const animNow = performance.now();
     if (combat.waveCountdown > 0) ctx.globalAlpha = 0.55;
     for (const e of combat.enemies) {
-      drawPixelMonster(e, combat.player, animNow);
+      drawPixelMonster(e, getNearestPlayer(e.x, e.y) || combat.player, animNow);
     }
     ctx.globalAlpha = 1.0;
 
@@ -5594,18 +5756,55 @@
       });
     }
 
-    // Draw Player + Shield
+    // Draw Player(s) + Shield + Co-op Role Ring & Tag
     const p = combat.player;
+    if (combat.isCoop) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 7, 9, 4, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     drawPixelKnight(p.x, p.y, p.aimAngle, Math.min(Math.PI, p.arcRad + combat.buffs.shieldArcBonusRad), p.shieldRadius, combat.shieldSpec, null, p.walkPhase, p.isMoving);
     if (combat.isCoop && combat.guest) {
       const g = combat.guest;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(g.x, g.y + 7, 9, 4, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
       drawPixelKnight(g.x, g.y, g.aimAngle, Math.min(Math.PI, g.arcRad + combat.buffs.shieldArcBonusRad), g.shieldRadius, combat.guestShieldSpec, '#1d4ed8', g.walkPhase, g.isMoving);
+      // Clear role tags above both players so both Host & Guest are always easy to spot
+      ctx.save();
+      ctx.font = 'bold 6px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillText(MP.role === 'host' ? 'ВЫ' : 'ХОСТ', Math.round(p.x), Math.round(p.y - 16));
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText(MP.role === 'guest' ? 'ВЫ' : 'ГОСТЬ', Math.round(g.x), Math.round(g.y - 16));
+      ctx.restore();
     }
 
-    // Particles
+    // Particles & Ball Shatter Rings
     for (const pt of combat.particles) {
-      ctx.fillStyle = pt.color;
-      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+      if (pt.kind === 'ring') {
+        const prog = 1 - Math.max(0, pt.life / Math.max(0.01, pt.maxLife));
+        const curR = pt.r + (pt.maxR - pt.r) * prog;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - prog);
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, curR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / Math.max(0.01, pt.maxLife)));
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+        ctx.restore();
+      }
     }
 
     ctx.restore();
@@ -5731,14 +5930,41 @@
     drawPixelKnight(p1.x, p1.y, p1.angle, Math.PI * 0.62, 14, arcSpec1, '#3b82f6', p1.walkPhase, p1.isMoving);
     drawPixelKnight(p2.x, p2.y, p2.angle, Math.PI * 0.58, 14, arcSpec2, '#ef4444', p2.walkPhase, p2.isMoving);
 
-    // Ball (Hot Potato or White Tennis Ball)
+    // Ball (Hot Potato with accelerating danger blink OR Tennis Ball + Scoreboard)
     if (minigame.gameId === 'hot_potato') {
-      const pulse = Math.sin(performance.now() * 0.02) > 0;
-      ctx.fillStyle = pulse ? '#fb923c' : '#b45309';
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(Math.round(b.x - 1), Math.round(b.y - b.r - 2), 2, 3);
+      const pr = Math.max(0, Math.min(1, minigame.progress || 0));
+      const blinkOn = Math.sin(minigame.blinkPhase || 0) > 0;
+      const jitter = pr > 0.7 ? (Math.random() - 0.5) * 2.2 * pr : 0;
+      const bx = b.x + jitter;
+      const by = b.y + jitter;
+      // Expanding red danger aura as detonation approaches
+      if (pr > 0.3) {
+        ctx.save();
+        ctx.fillStyle = blinkOn ? `rgba(239, 68, 68, ${(0.18 + pr * 0.38).toFixed(2)})` : `rgba(249, 115, 22, ${(0.08 + pr * 0.14).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(bx, by, b.r + 3 + pr * 7 + (blinkOn ? 2 : 0), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = blinkOn ? (pr > 0.75 ? '#ffffff' : '#ff3b30') : (pr > 0.5 ? '#dc2626' : '#b45309');
+      ctx.beginPath(); ctx.arc(bx, by, b.r + (blinkOn && pr > 0.65 ? 1 : 0), 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = blinkOn ? '#fef08a' : '#7c2d12';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = blinkOn ? '#ffffff' : '#fef08a';
+      ctx.fillRect(Math.round(bx - 1), Math.round(by - b.r - 3), 2, 3);
     } else {
+      // Tennis scoreboard at top center of the court
+      ctx.save();
+      ctx.font = 'bold 12px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(String(minigame.playerScore || 0), midX - 18, a.top + 16);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(':', midX, a.top + 15);
+      ctx.fillStyle = '#ff8a93';
+      ctx.fillText(String(minigame.opponentScore || 0), midX + 18, a.top + 16);
+      ctx.restore();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
     }
@@ -5765,8 +5991,11 @@
     document.getElementById('hud-boss-wrap').classList.add('hidden');
     document.getElementById('hud-coins').textContent = `Монеты: ${save.coins}`;
     document.getElementById('hud-right-stats').innerHTML = minigame.gameId === 'tennis'
-      ? `<div>Ударов в розыгрыше: <strong>${minigame.rallyCount}</strong></div>`
-      : `<div>Таймер скрыт (5–15 с)</div>`;
+      ? `<div class="hud-stat-grid">
+           <div class="hud-stat-box"><div class="hud-stat-lbl">Счёт (до 3)</div><div class="hud-stat-val" style="color:#ffc966;">${minigame.playerScore || 0} : ${minigame.opponentScore || 0}</div></div>
+           <div class="hud-stat-box"><div class="hud-stat-lbl">Удары</div><div class="hud-stat-val" style="color:#7dd3fc;">${minigame.rallyCount}</div></div>
+         </div>`
+      : `<div>Чем быстрее мигает — тем ближе взрыв!</div>`;
     document.getElementById('hud-controls').innerHTML = `
       <div><strong>Игрок 1:</strong> WASD + Мышь</div>
       ${minigame.opponentType === 'local2p' ? '<div><strong>Игрок 2:</strong> Стрелки</div>' : ''}
@@ -6341,6 +6570,22 @@
   }
   document.getElementById('mp-host-shield-sel').addEventListener('change', onLobbyShieldChange);
   document.getElementById('mp-guest-shield-sel').addEventListener('change', onLobbyShieldChange);
+
+  document.getElementById('btn-mp-upg-width').addEventListener('click', () => {
+    SFX.unlock();
+    const res = upgradeShieldWidth(save);
+    if (res.ok) { SFX.upgrade(); persistSave(save); MP.syncLobbyNow(); renderMpLobby(); }
+  });
+  document.getElementById('btn-mp-upg-dur').addEventListener('click', () => {
+    SFX.unlock();
+    const res = upgradeShieldDurability(save);
+    if (res.ok) { SFX.upgrade(); persistSave(save); MP.syncLobbyNow(); renderMpLobby(); }
+  });
+  document.getElementById('btn-mp-upg-abil').addEventListener('click', () => {
+    SFX.unlock();
+    const res = upgradeShieldAbility(save);
+    if (res.ok) { SFX.upgrade(); persistSave(save); MP.syncLobbyNow(); renderMpLobby(); }
+  });
 
   document.getElementById('btn-mp-esc-resume').addEventListener('click', () => {
     SFX.click();

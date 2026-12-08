@@ -610,6 +610,25 @@
     border: 1px solid currentColor;
     margin-top: 3px;
   }
+  .mp-upg-box {
+    background: rgba(14, 18, 28, 0.85);
+    border: 1px solid rgba(245, 166, 35, 0.35);
+    border-radius: 6px;
+    padding: 7px 8px;
+    margin: 6px 0;
+  }
+  .mp-upg-btns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .mp-upg-btns .btn-sm {
+    font-size: 10px;
+    padding: 5px 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .mp-fair-row {
     display: flex;
     align-items: center;
