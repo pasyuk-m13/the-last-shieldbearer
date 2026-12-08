@@ -6960,7 +6960,7 @@
     SFX.unlock();
     SFX.ready();
     const inp = document.getElementById('nick-input');
-    const clean = String(inp.value || '').trim().slice(0, 18);
+    const clean = String(inp ? inp.value : '').trim().slice(0, 18);
     save.playerName = clean || 'Shieldbearer';
     persistSave(save);
     uiNickModal.classList.add('hidden');
@@ -6969,6 +6969,11 @@
     renderMenuStatus();
     if (MP.connected) MP.syncLobbyNow();
     if (screen === 'mp_lobby') renderMpLobby();
+    if (screen === 'combat' && combat && combat.status === 'playing') {
+      paused = false;
+      lockMouseInGame();
+    }
+    showToast();
   }
 
   document.getElementById('btn-nick-confirm').addEventListener('click', confirmNickname);
@@ -6976,6 +6981,7 @@
     if (ev.key === 'Enter') { ev.preventDefault(); confirmNickname(); }
   });
   document.getElementById('btn-nick-edit').addEventListener('click', () => {
+    SFX.unlock();
     SFX.modalOpen();
     uiSettingsModal.classList.add('hidden');
     openNicknameModal();
