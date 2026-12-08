@@ -6973,7 +6973,7 @@
       paused = false;
       lockMouseInGame();
     }
-    showToast();
+    showToast('Никнейм: ' + save.playerName);
   }
 
   document.getElementById('btn-nick-confirm').addEventListener('click', confirmNickname);
