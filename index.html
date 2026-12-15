@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Last Shieldbearer — 2D Pixel Arena</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-<link rel="stylesheet" href="style.css?v=202612152022">
+<link rel="stylesheet" href="style.css?v=202612152030">
 </head>
 <body>
 <div class="stage">
@@ -413,21 +413,21 @@
 
     <!-- Unified Settings Modal -->
     <div id="ui-settings-modal" class="modal-layer hidden">
-      <div class="modal-card" style="max-width:clamp(420px, 50cqw, 860px);">
-        <h2 style="color:#ffc966;margin-bottom:12px;">Настройки</h2>
+      <div class="modal-card settings-card">
+        <h2 style="color:#ffc966;">Настройки</h2>
         <div class="set-row">
           <span>Звук</span>
           <div class="set-ctrl">
             <button id="btn-mute" class="btn-sm">Звук: ВКЛ</button>
             <input id="set-volume" class="set-range" type="range" min="0" max="100" value="75">
-            <span id="set-volume-val" style="min-width:34px;font-size:12px;color:#ffc966;">75%</span>
+            <span id="set-volume-val" class="set-val">75%</span>
           </div>
         </div>
         <div class="set-row">
           <span>Чувствительность мыши</span>
           <div class="set-ctrl">
             <input id="set-sens" class="set-range" type="range" min="30" max="120" value="62">
-            <span id="set-sens-val" style="min-width:34px;font-size:12px;color:#ffc966;">62%</span>
+            <span id="set-sens-val" class="set-val">62%</span>
           </div>
         </div>
         <div class="set-row">
@@ -444,7 +444,7 @@
         <div class="set-row">
           <span>Никнейм</span>
           <div class="set-ctrl">
-            <span id="set-nick-val" style="font-size:12px;color:#ffc966;font-weight:700;">Shieldbearer</span>
+            <span id="set-nick-val" class="set-val" style="min-width:0;">Shieldbearer</span>
             <button id="btn-nick-edit" class="btn-sm">Сменить</button>
           </div>
         </div>
@@ -455,8 +455,8 @@
             <button id="btn-reset-open" class="btn-sm" style="border-color:#e84855;color:#ff8a93;">Сброс</button>
           </div>
         </div>
-        <div class="modal-actions" style="margin-top:14px;">
-          <button id="btn-settings-close" class="btn-main" style="padding:8px 24px;font-size:13.5px;min-width:140px;">Закрыть</button>
+        <div class="modal-actions">
+          <button id="btn-settings-close" class="btn-main modal-close-btn">Закрыть</button>
         </div>
       </div>
     </div>
@@ -506,13 +506,13 @@
   </div>
 </div>
 
-<script src="src/data/balls.js?v=202612152022"></script>
-<script src="src/data/shields.js?v=202612152022"></script>
-<script src="src/data/monsters.js?v=202612152022"></script>
-<script src="src/core/combat.js?v=202612152022"></script>
-<script src="src/core/waves.js?v=202612152022"></script>
-<script src="src/core/meta.js?v=202612152022"></script>
-<script src="src/core/minigames.js?v=202612152022"></script>
-<script src="src/game/game_client.js?v=202612152022"></script>
+<script src="src/data/balls.js?v=202612152030"></script>
+<script src="src/data/shields.js?v=202612152030"></script>
+<script src="src/data/monsters.js?v=202612152030"></script>
+<script src="src/core/combat.js?v=202612152030"></script>
+<script src="src/core/waves.js?v=202612152030"></script>
+<script src="src/core/meta.js?v=202612152030"></script>
+<script src="src/core/minigames.js?v=202612152030"></script>
+<script src="src/game/game_client.js?v=202612152030"></script>
 </body>
 </html>

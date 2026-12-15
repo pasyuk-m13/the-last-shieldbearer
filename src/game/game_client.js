@@ -6461,48 +6461,64 @@
 
   function renderPlayerPlateHtml(opts) {
     const leftPct = (opts.x / CANVAS_W) * 100;
-    const topPct = ((opts.y - 15) / CANVAS_H) * 100;
-    const botPct = ((opts.y + 13) / CANVAS_H) * 100;
+    const topPct = ((opts.y - 22) / CANVAS_H) * 100;
+    const underPct = ((opts.y + 20.5) / CANVAS_H) * 100;
     const dur = Math.max(0, Number((opts.dur || 0).toFixed(1)));
     const maxDur = Math.max(1, Number((opts.maxDur || 1).toFixed(1)));
     const pct = Math.max(0, Math.min(100, (dur / maxDur) * 100));
     const fillCls = (dur <= maxDur * 0.25 ? 'danger' : (opts.poisonTicks > 0 ? 'poison' : (opts.isSecond ? 'p2' : '')));
 
-    const effs = [];
-    if (opts.poisonTicks > 0) effs.push(`<span class="p-eff-chip" style="color:#4ade80;">☠ -${opts.poisonTicks}</span>`);
-    if (opts.frostActive) effs.push(`<span class="p-eff-chip" style="color:#7dd3fc;">❄ Лёд</span>`);
-    if (opts.dmgTimer > 0) effs.push(`<span class="p-eff-chip" style="color:#fef08a;">🔥×2 ${Math.ceil(opts.dmgTimer)}с</span>`);
-    if (opts.spdTimer > 0) effs.push(`<span class="p-eff-chip" style="color:#7dd3fc;">⚡ ${Math.ceil(opts.spdTimer)}с</span>`);
-    if (opts.shTimer > 0) effs.push(`<span class="p-eff-chip" style="color:#6ee7b7;">🛡+30° ${Math.ceil(opts.shTimer)}с</span>`);
-    if (opts.summonSec > 0) effs.push(`<span class="p-eff-chip" style="color:#f8fafc;">🚽 ${opts.summonSec}с</span>`);
-
-    const effHtml = effs.length ? `<div class="p-plate-effects">${effs.join('')}</div>` : '';
-    const nameHtml = opts.name ? `<div class="p-plate-name" style="color:${opts.nameColor || '#fca5a5'};">${opts.name}</div>` : '';
-    const topBlock = `<div class="p-plate-top" style="left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;">
-      ${effHtml}${nameHtml}
-      <div class="p-plate-bar-wrap">
-        <div class="p-plate-bar-fill ${fillCls}" style="width:${pct.toFixed(1)}%;"></div>
-        <div class="p-plate-bar-txt">🛡 ${dur} / ${maxDur}</div>
-      </div>
-    </div>`;
-
-    const botBlock = (typeof opts.lives === 'number' && opts.lives > 0)
-      ? `<div class="p-plate-bottom" style="left:${leftPct.toFixed(2)}%;top:${botPct.toFixed(2)}%;">❤ ${opts.lives}</div>`
+    const topBlock = opts.name
+      ? `<div class="p-plate-top" style="left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;">
+           <div class="p-plate-name" style="color:${opts.nameColor || '#fca5a5'};">${opts.name}</div>
+         </div>`
       : '';
 
-    return topBlock + botBlock;
+    const livesHtml = (typeof opts.lives === 'number' && opts.lives > 0)
+      ? `<div class="p-plate-lives">❤ ${opts.lives}</div>`
+      : '';
+
+    // Slim micro-bar positioned cleanly BELOW the r=15 shield arc (never obscures shield at any angle!)
+    const underBlock = `<div class="p-plate-under" style="left:${leftPct.toFixed(2)}%;top:${underPct.toFixed(2)}%;">
+      <div class="p-plate-bar-wrap">
+        <div class="p-plate-bar-fill ${fillCls}" style="width:${pct.toFixed(1)}%;"></div>
+      </div>
+      ${livesHtml}
+    </div>`;
+
+    return topBlock + underBlock;
   }
 
   function syncCombatDOM() {
     const mySt = (combat.isCoop && MP.role === 'guest' && combat.guestShieldState) ? combat.guestShieldState : combat.shieldState;
     const mySpec = (combat.isCoop && MP.role === 'guest' && combat.guestShieldSpec) ? combat.guestShieldSpec : combat.shieldSpec;
-    const dur = mySt.durability;
-    const maxDur = mySt.maxDurability;
+    const myPl = (combat.isCoop && MP.role === 'guest' && combat.guest) ? combat.guest : combat.player;
+    const dur = Math.max(0, Number((mySt.durability || 0).toFixed(1)));
+    const maxDur = Math.max(1, Number((mySt.maxDurability || 1).toFixed(1)));
+    const pct = Math.max(0, Math.min(100, (dur / maxDur) * 100));
+
     document.getElementById('hud-left-title').textContent = `⚔ Волна ${combat.cfg.wave} / ${TOTAL_WAVES}`;
     document.getElementById('hud-left-sub').textContent = `${getBiomeForWave(combat.cfg.wave).name} • 🛡 ${mySpec.name}`;
-    // Shield durability, effects, and extra lives live cleanly over each player on the arena!
-    document.getElementById('hud-shield-wrap').classList.add('hidden');
-    document.getElementById('hud-status-pills').innerHTML = '';
+
+    // Show crisp, readable Shield Durability bar + active status effects in the Top-Left HUD corner!
+    const shWrap = document.getElementById('hud-shield-wrap');
+    shWrap.classList.remove('hidden');
+    document.getElementById('hud-dur-val').textContent = `${dur} / ${maxDur}`;
+    const durBar = document.getElementById('hud-dur-bar');
+    durBar.style.width = `${pct.toFixed(1)}%`;
+    durBar.classList.toggle('danger', dur <= maxDur * 0.25);
+    durBar.classList.toggle('poison', Boolean(mySt.poisonTicks > 0));
+
+    const pills = [];
+    const livesCount = combat.isCoop ? combat.teamLives : (myPl.extraLives || 0);
+    if (livesCount > 0) pills.push(`<span class="hud-pill" style="color:#fef08a;">❤ ${livesCount}</span>`);
+    if (mySt.poisonTicks > 0) pills.push(`<span class="hud-pill" style="color:#4ade80;">☠ Яд -${mySt.poisonTicks}</span>`);
+    if (myPl.frostTimer > 0) pills.push(`<span class="hud-pill" style="color:#7dd3fc;">❄ Лёд</span>`);
+    if (combat.buffs.damageTimer > 0) pills.push(`<span class="hud-pill" style="color:#fef08a;">🔥 ×2 ${Math.ceil(combat.buffs.damageTimer)}с</span>`);
+    if (combat.buffs.speedTimer > 0) pills.push(`<span class="hud-pill" style="color:#7dd3fc;">⚡ ${Math.ceil(combat.buffs.speedTimer)}с</span>`);
+    if (combat.buffs.shieldTimer > 0) pills.push(`<span class="hud-pill" style="color:#6ee7b7;">🛡 +30° ${Math.ceil(combat.buffs.shieldTimer)}с</span>`);
+    if (mySpec.summonIntervalSec > 0 && combat.summonTimer > 0) pills.push(`<span class="hud-pill" style="color:#f8fafc;">🚽 ${Math.ceil(combat.summonTimer)}с</span>`);
+    document.getElementById('hud-status-pills').innerHTML = pills.join('');
 
     const plates = [];
     const p1 = combat.player;
