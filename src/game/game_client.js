@@ -293,6 +293,13 @@
   let bestiaryTab = 'monsters';
   let bestiaryReturnScreen = 'menu';
   let bestiarySelectedId = null;
+  let upgradeTab = 'shield'; // 'shield' | 'anvil' | 'achievements'
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+  }
 
   const keys = {};
   let mouseSens = 0.62;
@@ -827,20 +834,145 @@
   function renderMenuStatus() {
     const info = document.getElementById('menu-progress-pill');
     if (info) {
-      const sh = getShieldSpec(save.equippedShield);
-      info.textContent = `${getDisplayPlayerName(save)}  •  Волна ${save.currentWave} / ${TOTAL_WAVES}  •  Монеты: ${save.coins}  •  ${sh ? sh.name : 'Обычный щит'}`;
+      const sh = getShieldSpec(save.equippedShield) || getShieldSpec('basic');
+      const name = escapeHtml(getDisplayPlayerName(save));
+      info.innerHTML = `
+        <div class="mpf-name"><span>${name}</span><span style="color:${sh.trim};font-size:0.9em;">🛡 ${sh.name}</span></div>
+        <span class="mpf-chip">⚔ Волна ${save.currentWave} / ${TOTAL_WAVES}</span>
+        <span class="mpf-chip gold">🪙 ${save.coins}</span>
+      `;
     }
   }
 
-  // --- Upgrade Menu (Achievements Left, Center Controls, Anvil Right) ---
+  function renderUpgradeShieldPreview(now) {
+    if (screen !== 'upgrade' || upgradeTab !== 'shield') return;
+    const pCanvas = document.getElementById('upg-shield-preview');
+    if (!pCanvas) return;
+    const c = pCanvas.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const W = pCanvas.width;
+    const H = pCanvas.height;
+    c.clearRect(0, 0, W, H);
+
+    const wLvl = getEquippedWidthLevel(save);
+    const dLvl = getEquippedDurabilityLevel(save);
+    const aLvl = getEquippedAbilityLevel(save);
+    const sh = getEffectiveShieldStats(save.equippedShield, dLvl, aLvl);
+    const arcRad = getShieldArcRadians(wLvl);
+    const cx = W / 2;
+    const cy = H / 2 + 2;
+    const bob = Math.round(Math.sin(now * 0.004) * 2.5);
+
+    // Outer arc gauge visualizing upgraded shield width angle!
+    c.save();
+    c.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(cx, cy, 54, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = sh.trim || '#fde047';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.arc(cx, cy, 54, -Math.PI / 2 - arcRad / 2, -Math.PI / 2 + arcRad / 2);
+    c.stroke();
+    c.restore();
+
+    // Unique animated aura per shield
+    if (sh.id === 'chronos') {
+      c.save();
+      c.strokeStyle = 'rgba(34, 211, 238, 0.72)';
+      c.lineWidth = 2;
+      c.setLineDash([6, 4]);
+      c.lineDashOffset = -(now * 0.025);
+      c.beginPath(); c.arc(cx, cy, 42, 0, Math.PI * 2); c.stroke();
+      c.setLineDash([]);
+      c.restore();
+    } else if (sh.id === 'god') {
+      const pulse = 0.25 + Math.sin(now * 0.006) * 0.12;
+      c.fillStyle = `rgba(254, 240, 138, ${pulse.toFixed(2)})`;
+      c.beginPath(); c.arc(cx, cy + bob, 40, 0, Math.PI * 2); c.fill();
+    } else if (sh.id === 'cerberus') {
+      for (let k = 0; k < 4; k++) {
+        const a = now * 0.003 + (k * Math.PI) / 2;
+        c.fillStyle = k % 2 === 0 ? '#fb923c' : '#fde047';
+        c.fillRect(Math.round(cx + Math.cos(a) * 38 - 2), Math.round(cy + Math.sin(a) * 38 - 2), 4, 4);
+      }
+    } else if (sh.id === 'assassin') {
+      for (let k = 0; k < 5; k++) {
+        const a = -now * 0.004 + k * 1.25;
+        c.fillStyle = 'rgba(196, 181, 253, 0.75)';
+        c.fillRect(Math.round(cx + Math.cos(a) * 36 - 1), Math.round(cy + Math.sin(a) * 36 - 1), 3, 3);
+      }
+    }
+
+    // Crisp heraldic pixel-art shield matching the knight's aesthetic
+    const sx = cx;
+    const sy = cy + bob;
+    const sw = 24;
+    const shTop = 28;
+    const shBot = 33;
+    const poly = (pts, col) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.moveTo(Math.round(pts[0][0]), Math.round(pts[0][1]));
+      for (let i = 1; i < pts.length; i++) c.lineTo(Math.round(pts[i][0]), Math.round(pts[i][1]));
+      c.closePath();
+      c.fill();
+    };
+
+    // Outline
+    poly([
+      [sx - sw, sy - shTop], [sx + sw, sy - shTop],
+      [sx + sw - 2, sy + 8], [sx + 12, sy + 24], [sx, sy + shBot],
+      [sx - 12, sy + 24], [sx - sw + 2, sy + 8],
+    ], '#0b0e14');
+    // Rim (sh.trim)
+    poly([
+      [sx - sw + 2, sy - shTop + 2], [sx + sw - 2, sy - shTop + 2],
+      [sx + sw - 4, sy + 7], [sx + 10, sy + 22], [sx, sy + shBot - 3],
+      [sx - 10, sy + 22], [sx - sw + 4, sy + 7],
+    ], sh.trim);
+    // Face (sh.color)
+    poly([
+      [sx - sw + 6, sy - shTop + 6], [sx + sw - 6, sy - shTop + 6],
+      [sx + sw - 7, sy + 6], [sx + 8, sy + 18], [sx, sy + shBot - 8],
+      [sx - 8, sy + 18], [sx - sw + 7, sy + 6],
+    ], sh.color);
+    // Half shadow
+    poly([
+      [sx, sy - shTop + 6], [sx + sw - 6, sy - shTop + 6],
+      [sx + sw - 7, sy + 6], [sx + 8, sy + 18], [sx, sy + shBot - 8],
+    ], 'rgba(0,0,0,0.22)');
+    // Central crest
+    c.fillStyle = sh.trim;
+    c.fillRect(Math.round(sx - 3), Math.round(sy - 18), 6, 34);
+    c.fillRect(Math.round(sx - 13), Math.round(sy - 5), 26, 6);
+    c.fillStyle = '#0f172a';
+    c.fillRect(Math.round(sx - 5), Math.round(sy - 7), 10, 10);
+    c.fillStyle = '#ffffff';
+    c.fillRect(Math.round(sx - 2), Math.round(sy - 4), 4, 4);
+  }
+
+  // --- Upgrade Menu (Tabbed RPG Hub: Shield Upgrades | Anvil | Achievements) ---
   function renderUpgradeMenu() {
     const coinsEl = document.getElementById('upg-coins');
     const waveEl = document.getElementById('upg-wave-label');
+    const waveBiomeEl = document.getElementById('upg-wave-biome');
+    const waveTagEl = document.getElementById('upg-wave-tag');
     const shieldNameEl = document.getElementById('upg-shield-name');
+    const shieldDescEl = document.getElementById('upg-shield-desc');
     const shieldStatsEl = document.getElementById('upg-shield-stats');
     const btnWidth = document.getElementById('btn-upgrade-width');
     const widthInfo = document.getElementById('upg-width-info');
     const btnStartWave = document.getElementById('btn-start-wave');
+
+    // Sync active tab visuals & panes
+    document.querySelectorAll('[data-upg-tab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-upg-tab') === upgradeTab);
+    });
+    document.getElementById('upg-pane-shield').classList.toggle('hidden', upgradeTab !== 'shield');
+    document.getElementById('upg-pane-anvil').classList.toggle('hidden', upgradeTab !== 'anvil');
+    document.getElementById('upg-pane-achievements').classList.toggle('hidden', upgradeTab !== 'achievements');
 
     const wLvl = getEquippedWidthLevel(save);
     const dLvl = getEquippedDurabilityLevel(save);
@@ -850,67 +982,138 @@
     const cost = getWidthUpgradeCost(wLvl);
     const dCost = getDurabilityUpgradeCost(dLvl);
     const aCost = getAbilityUpgradeCost(aLvl);
+    const waveCfg = getWaveConfig(save.currentWave);
+    const biome = getBiomeForWave(save.currentWave);
 
-    coinsEl.textContent = `${save.coins} монет`;
-    waveEl.textContent = `Волна ${save.currentWave} / ${TOTAL_WAVES} — ${getBiomeForWave(save.currentWave).name}`;
+    coinsEl.textContent = `🪙 ${save.coins}`;
+    waveEl.textContent = `Волна ${save.currentWave} / ${TOTAL_WAVES}`;
+    if (waveBiomeEl) waveBiomeEl.textContent = biome.name;
+    if (waveTagEl) {
+      if (waveCfg.isFinalQueen) {
+        waveTagEl.textContent = '♛ ФИНАЛ';
+        waveTagEl.className = 'upg-wave-tag';
+      } else if (waveCfg.isBossWave) {
+        waveTagEl.textContent = '💀 БОСС';
+        waveTagEl.className = 'upg-wave-tag';
+      } else if (waveCfg.hasElite) {
+        waveTagEl.textContent = '★ ЭЛИТКА';
+        waveTagEl.className = 'upg-wave-tag elite';
+      } else {
+        waveTagEl.className = 'upg-wave-tag hidden';
+      }
+    }
+
     shieldNameEl.textContent = sh.name;
-    shieldStatsEl.textContent = `Прочность: ${sh.maxDurability} • Скорость: x${sh.speedMult}`;
-    widthInfo.textContent = `Ширина: ур. ${wLvl} (${deg}° / ${MAX_SHIELD_ARC_DEG}°)`;
+    shieldNameEl.style.color = sh.trim || '#ffc966';
+    if (shieldDescEl) shieldDescEl.textContent = sh.desc;
+    shieldStatsEl.innerHTML = `
+      <span class="upg-sh-pill">🛡 Пр. ${sh.maxDurability}</span>
+      <span class="upg-sh-pill">📐 ${deg}°</span>
+      <span class="upg-sh-pill">⚡ Ск. x${sh.speedMult}</span>
+      ${sh.extraLives > 0 ? `<span class="upg-sh-pill" style="color:#fef08a;">❤ +${sh.extraLives}</span>` : ''}
+    `;
 
+    // Width upgrade card
+    document.getElementById('upg-width-lvl').textContent = `Ур. ${wLvl} / ${MAX_WIDTH_LEVEL}`;
+    document.getElementById('upg-width-bar').style.width = `${Math.max(4, Math.round((wLvl / MAX_WIDTH_LEVEL) * 100))}%`;
+    widthInfo.textContent = wLvl >= MAX_WIDTH_LEVEL
+      ? `Текущая дуга: ${deg}° (Максимум)`
+      : `Сейчас: ${deg}°  →  След.: ${Math.min(MAX_SHIELD_ARC_DEG, Number((deg + getWidthStep(wLvl)).toFixed(1)))}°`;
     if (wLvl >= MAX_WIDTH_LEVEL) {
-      btnWidth.textContent = 'Макс. ширина (180°)';
+      btnWidth.textContent = 'МАКС. ШИРИНА (180°)';
       btnWidth.disabled = true;
     } else {
-      btnWidth.textContent = `Ширина +${getWidthStep(wLvl)}° (${cost} м.)`;
+      btnWidth.textContent = `+${getWidthStep(wLvl)}°  •  🪙 ${cost}`;
       btnWidth.disabled = save.coins < cost;
     }
 
+    // Durability upgrade card
     const durInfo = document.getElementById('upg-dur-info');
     const btnDur = document.getElementById('btn-upgrade-durability');
-    durInfo.textContent = `Прочность: ур. ${dLvl}/${MAX_DURABILITY_LEVEL} (${sh.maxDurability})`;
+    document.getElementById('upg-dur-lvl').textContent = `Ур. ${dLvl} / ${MAX_DURABILITY_LEVEL}`;
+    document.getElementById('upg-dur-bar').style.width = `${Math.max(3, Math.round((dLvl / MAX_DURABILITY_LEVEL) * 100))}%`;
+    durInfo.textContent = dLvl >= MAX_DURABILITY_LEVEL
+      ? `Прочность: ${sh.maxDurability} (Максимум)`
+      : `Сейчас: ${sh.maxDurability}  →  +${getDurabilityStep(dLvl)} прочности`;
     if (dLvl >= MAX_DURABILITY_LEVEL) {
-      btnDur.textContent = 'Макс. прочность';
+      btnDur.textContent = 'МАКС. ПРОЧНОСТЬ';
       btnDur.disabled = true;
     } else {
-      btnDur.textContent = `Прочность +${getDurabilityStep(dLvl)} (${dCost} м.)`;
+      btnDur.textContent = `+${getDurabilityStep(dLvl)} пр.  •  🪙 ${dCost}`;
       btnDur.disabled = save.coins < dCost;
     }
 
+    // Ability upgrade card
     const abilInfo = document.getElementById('upg-abil-info');
     const btnAbil = document.getElementById('btn-upgrade-ability');
-    abilInfo.textContent = `Абилка ур. ${aLvl}/${MAX_ABILITY_LEVEL}: ${sh.abilitySummary}`;
+    document.getElementById('upg-abil-lvl').textContent = `Ур. ${aLvl} / ${MAX_ABILITY_LEVEL}`;
+    document.getElementById('upg-abil-bar').style.width = `${Math.max(3, Math.round((aLvl / MAX_ABILITY_LEVEL) * 100))}%`;
+    abilInfo.textContent = sh.abilitySummary;
     if (aLvl >= MAX_ABILITY_LEVEL) {
-      btnAbil.textContent = 'Макс. абилка';
+      btnAbil.textContent = 'МАКС. АБИЛКА';
       btnAbil.disabled = true;
     } else {
-      btnAbil.textContent = `Усилить абилку (${aCost} м.)`;
+      btnAbil.textContent = `Усилить  •  🪙 ${aCost}`;
       btnAbil.disabled = save.coins < aCost;
     }
 
     btnStartWave.textContent = save.currentWave === TOTAL_WAVES
-      ? 'Тронный зал: Спасти Королеву (Волна 111)'
-      : `В бой: Волна ${save.currentWave}`;
+      ? '♛ ТРОННЫЙ ЗАЛ (ВОЛНА 111)'
+      : `⚔ В БОЙ: ВОЛНА ${save.currentWave}`;
 
-    // Left: Achievements (unlocked at wave 10)
+    // Tab notification badges (craftable shields & claimable achievements)
+    let craftableCount = 0;
+    for (const id of SHIELD_ORDER) {
+      const sp = getShieldSpec(id);
+      const owned = save.ownedShields.includes(id);
+      const matHave = sp.craftMaterial ? (save.materials[sp.craftMaterial] || 0) : 1;
+      if (!owned && save.coins >= sp.craftCostCoins && matHave >= 1) craftableCount++;
+    }
+    const anvilBadge = document.getElementById('upg-badge-anvil');
+    if (anvilBadge) {
+      anvilBadge.textContent = String(craftableCount);
+      anvilBadge.classList.toggle('hidden', craftableCount === 0);
+    }
+
+    let claimableAch = 0;
+    if (areAchievementsUnlocked(save)) {
+      for (const ach of ACHIEVEMENTS) {
+        if (ach.check(save) && !save.claimedAchievements.includes(ach.id)) claimableAch++;
+      }
+    }
+    const achBadge = document.getElementById('upg-badge-ach');
+    if (achBadge) {
+      achBadge.textContent = String(claimableAch);
+      achBadge.classList.toggle('hidden', claimableAch === 0);
+    }
+
+    // Tab 3: Achievements
     const achBox = document.getElementById('achievements-list');
     achBox.innerHTML = '';
     if (!areAchievementsUnlocked(save)) {
+      const pct = Math.min(100, Math.round(((save.highestWaveReached || 1) / 10) * 100));
       const lockDiv = document.createElement('div');
-      lockDiv.className = 'locked-box';
-      lockDiv.innerHTML = `<strong>Закрыто до 10-й волны</strong><p>Пройди до 10-й волны, чтобы открыть доску достижений и получать бонусные монеты. Текущий рекорд: волна ${save.highestWaveReached}.</p>`;
+      lockDiv.className = 'ach-locked-banner';
+      lockDiv.innerHTML = `
+        <div style="font-size:28px;">🔒</div>
+        <h4>Доска достижений закрыта до 10-й волны</h4>
+        <p>Дойди до 10-й волны и одолей первого босса, чтобы открыть награды за достижения.</p>
+        <div class="upg-prog-bg" style="max-width:280px;margin:0 auto 6px;"><div class="upg-prog-fill" style="width:${pct}%;"></div></div>
+        <div style="font-size:11.5px;color:#ffc966;font-weight:700;">Прогресс: Волна ${save.highestWaveReached} / 10</div>
+      `;
       achBox.appendChild(lockDiv);
     } else {
       for (const ach of ACHIEVEMENTS) {
         const done = ach.check(save);
         const claimed = save.claimedAchievements.includes(ach.id);
         const row = document.createElement('div');
-        row.className = 'item-row';
+        row.className = 'ach-card' + (claimed ? ' claimed' : (done ? ' ready' : ''));
         const btnHtml = claimed
-          ? `<span class="badge badge-done">Получено</span>`
+          ? `<span class="badge badge-done">✓ Получено</span>`
           : done
-            ? `<button class="btn-sm btn-gold" data-claim-ach="${ach.id}">Забрать +${ach.reward}</button>`
-            : `<span class="badge">+${ach.reward} м.</span>`;
-        row.innerHTML = `<div><div class="item-title">${ach.name}</div><div class="item-sub">${ach.desc}</div></div><div>${btnHtml}</div>`;
+            ? `<button class="btn-sm btn-gold" data-claim-ach="${ach.id}">Забрать +${ach.reward} 🪙</button>`
+            : `<span class="badge">🪙 +${ach.reward}</span>`;
+        row.innerHTML = `<div><div class="item-title">${claimed ? '✅' : (done ? '🌟' : '🏆')} ${ach.name}</div><div class="item-sub">${ach.desc}</div></div><div class="item-act">${btnHtml}</div>`;
         achBox.appendChild(row);
       }
       achBox.querySelectorAll('[data-claim-ach]').forEach((btn) => {
@@ -927,7 +1130,7 @@
       });
     }
 
-    // Right: Anvil (Shield Crafting & Equip)
+    // Tab 2: Anvil (6-Card Shield Grid)
     const anvilBox = document.getElementById('anvil-list');
     anvilBox.innerHTML = '';
     for (const id of SHIELD_ORDER) {
@@ -936,27 +1139,33 @@
       const equipped = save.equippedShield === id;
       const matHave = sp.craftMaterial ? (save.materials[sp.craftMaterial] || 0) : 1;
       const canCraft = !owned && save.coins >= sp.craftCostCoins && matHave >= 1;
-      const row = document.createElement('div');
-      row.className = 'item-row';
+      const card = document.createElement('div');
+      card.className = 'anvil-card' + (equipped ? ' equipped' : (canCraft ? ' craftable' : ''));
 
       let actionHtml = '';
       if (equipped) {
-        actionHtml = `<span class="badge badge-active">Надето (ур. ${save.shieldWidthLevels[id] || 1})</span>`;
+        actionHtml = `<span class="badge badge-active" style="text-align:center;">✓ Надето (шир. ур. ${save.shieldWidthLevels[id] || 1})</span>`;
       } else if (owned) {
         actionHtml = `<button class="btn-sm" data-equip-shield="${id}">Надеть (ур. ${save.shieldWidthLevels[id] || 1})</button>`;
       } else {
-        const matLabel = sp.craftMaterial ? `${sp.materialName}: ${matHave}/1` : '';
-        actionHtml = `<button class="btn-sm btn-gold" data-craft-shield="${id}" ${canCraft ? '' : 'disabled'}>Крафт ${sp.craftCostCoins} м.</button><div class="mat-hint">${matLabel} (волна ${sp.unlockWave})</div>`;
+        const matLabel = sp.craftMaterial ? `${sp.materialName}: ${matHave}/1 • В.${sp.unlockWave}` : '';
+        actionHtml = `<button class="btn-sm btn-gold" data-craft-shield="${id}" ${canCraft ? '' : 'disabled'}>⚒ Крафт • 🪙 ${sp.craftCostCoins}</button><div class="mat-hint" style="text-align:center;">${matLabel}</div>`;
       }
 
-      row.innerHTML = `
+      card.innerHTML = `
         <div>
-          <div class="item-title" style="color:${sp.trim}">${sp.name} <span class="dur-tag">Пр. ${sp.maxDurability}</span></div>
-          <div class="item-sub">${sp.desc}</div>
+          <div class="anvil-head">
+            <div class="anvil-emblem" style="background:${sp.color};border-color:${sp.trim};color:${sp.trim};">🛡</div>
+            <div>
+              <div class="item-title" style="color:${sp.trim};">${sp.name}</div>
+              <div class="dur-tag">Прочность ${sp.maxDurability} • Ск. x${sp.speedMult}</div>
+            </div>
+          </div>
+          <div class="item-sub" style="margin-top:6px;">${sp.desc}</div>
         </div>
-        <div class="item-act">${actionHtml}</div>
+        <div class="anvil-foot">${actionHtml}</div>
       `;
-      anvilBox.appendChild(row);
+      anvilBox.appendChild(card);
     }
 
     anvilBox.querySelectorAll('[data-equip-shield]').forEach((btn) => {
@@ -982,6 +1191,8 @@
         }
       });
     });
+
+    renderUpgradeShieldPreview(performance.now());
   }
 
   // --- Combat Simulation ---
@@ -2556,12 +2767,14 @@
     document.getElementById('hud-shield-wrap').classList.add('hidden');
     document.getElementById('hud-status-pills').innerHTML = '';
     document.getElementById('hud-boss-wrap').classList.add('hidden');
-    document.getElementById('hud-coins').textContent = `Рейтинг: ${save.pvpRating || 1000} ELO`;
-    document.getElementById('hud-right-stats').innerHTML = `<div>Цель: <strong>3 победы</strong></div><div>Шаров: <strong>${pvpDuel.balls.length}</strong></div>`;
+    document.getElementById('hud-coins').textContent = `🏆 ${save.pvpRating || 1000} ELO`;
+    document.getElementById('hud-right-stats').innerHTML = `<span class="hud-chip">Цель: 3</span><span class="hud-chip" style="color:#7dd3fc;">● ${pvpDuel.balls.length}</span>`;
     document.getElementById('hud-controls').innerHTML = `
-      <div><strong>WASD</strong> — движение</div>
-      <div><strong>Мышь</strong> — поворот щита</div>
-      <div><strong>ESC</strong> — онлайн-меню</div>
+      <span class="hud-kbd">WASD</span><span>ходьба</span>
+      <span class="hud-sep">•</span>
+      <span class="hud-kbd">Мышь</span><span>щит</span>
+      <span class="hud-sep">•</span>
+      <span class="hud-kbd">ESC</span><span>меню</span>
     `;
     if (pvpDuel.countdown > 0) {
       uiCountdown.classList.remove('hidden');
@@ -4560,7 +4773,544 @@
     }
   }
 
-  // --- Pixel-Art Biome & Throne Room Rendering ---
+  // --- Pixel-Art Soul Knight Biome Exteriors (Offscreen Cached) & Arena Rendering ---
+  const biomeExteriorCache = {};
+
+  function buildBiomeExteriorCanvas(area, b) {
+    const off = document.createElement('canvas');
+    off.width = CANVAS_W;
+    off.height = CANVAS_H;
+    const g = off.getContext('2d');
+    g.imageSmoothingEnabled = false;
+
+    const w = area.right - area.left;
+    const h = area.bottom - area.top;
+    const cx = Math.round(area.left + w / 2);
+    const cy = Math.round(area.top + h / 2);
+    const rect = (x, y, rw, rh, col) => {
+      g.fillStyle = col;
+      g.fillRect(Math.round(x), Math.round(y), Math.round(rw), Math.round(rh));
+    };
+
+    // 1. Deep Soul-Knight style atmospheric dungeon void backdrop with radial depth
+    rect(0, 0, CANVAS_W, CANVAS_H, b.bg);
+    const amb = g.createRadialGradient(cx, cy, 88, cx, cy, 265);
+    amb.addColorStop(0, 'rgba(255, 255, 255, 0.05)');
+    amb.addColorStop(0.55, 'rgba(0, 0, 0, 0.12)');
+    amb.addColorStop(1, 'rgba(0, 0, 0, 0.52)');
+    g.fillStyle = amb;
+    g.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Subtle recessed outer-dungeon stone masonry grid (dimmed so arena pops clearly)
+    for (let y = 0; y < CANVAS_H; y += 16) {
+      for (let x = 0; x < CANVAS_W; x += 16) {
+        if (x + 16 > area.left - 8 && x < area.right + 8 && y + 16 > area.top - 8 && y < area.bottom + 8) continue;
+        const hash = ((x * 37 + y * 91) ^ (x >> 2)) & 15;
+        if (hash < 4) {
+          rect(x + 1, y + 1, 14, 14, 'rgba(255,255,255,0.018)');
+        } else if (hash === 7) {
+          rect(x + 2, y + 2, 12, 1, 'rgba(0,0,0,0.22)');
+        }
+      }
+    }
+
+    // Helper: draw stone pillar with 3D cap & base shadow
+    const drawPillar = (px, py, ph, bodyCol, topCol, trimCol) => {
+      rect(px - 2, py + ph - 2, 18, 6, 'rgba(0,0,0,0.48)');
+      rect(px, py, 14, ph, bodyCol || b.wall);
+      rect(px + 2, py + 2, 4, ph - 4, 'rgba(255,255,255,0.08)');
+      rect(px + 10, py + 2, 4, ph - 4, 'rgba(0,0,0,0.24)');
+      rect(px - 2, py - 4, 18, 6, topCol || b.wallTrim);
+      rect(px - 1, py - 3, 16, 2, 'rgba(255,255,255,0.22)');
+      rect(px - 2, py + ph - 4, 18, 4, trimCol || b.wall);
+    };
+
+    // Helper: draw cracked stone ledge / floating islet in the outer space
+    const drawLedge = (lx, ly, lw, lh, topCol, sideCol) => {
+      rect(lx + 2, ly + lh + 3, lw - 2, 5, 'rgba(0,0,0,0.45)');
+      rect(lx, ly + lh - 4, lw, 6, sideCol || '#090c12');
+      rect(lx, ly, lw, lh - 3, topCol || b.floor2);
+      rect(lx + 1, ly + 1, lw - 2, 2, 'rgba(255,255,255,0.07)');
+      rect(lx + 4, ly + 5, Math.max(4, Math.floor(lw * 0.3)), 1, 'rgba(0,0,0,0.28)');
+    };
+
+    // 2. Biome-Specific Outer Scenery & Hidden Easter Eggs (Left: 0..115, Right: 365..480)
+    const id = b.id || 'citadel_gates';
+    if (id === 'citadel_gates') {
+      // Stone courtyard ruins, moss ledges, broken battlements, wall shields
+      drawLedge(12, 46, 86, 48, '#232936', '#10141c');
+      drawLedge(18, 166, 78, 56, '#202633', '#0e121a');
+      drawLedge(382, 52, 82, 52, '#232936', '#10141c');
+      drawLedge(386, 162, 78, 58, '#202633', '#0e121a');
+      drawPillar(24, 52, 34);
+      drawPillar(434, 58, 34);
+      // Moss patches
+      rect(14, 46, 18, 5, '#166534'); rect(16, 48, 10, 3, '#22c55e');
+      rect(442, 162, 16, 6, '#166534'); rect(446, 164, 8, 3, '#22c55e');
+      // Easter Egg 1 (Left-bottom): Pixel Sword-in-the-Stone monument!
+      rect(46, 198, 22, 10, '#475569'); rect(49, 195, 16, 4, '#64748b');
+      rect(56, 179, 2, 17, '#cbd5e1'); rect(57, 179, 1, 17, '#ffffff');
+      rect(52, 183, 10, 2, '#f5a623'); rect(56, 176, 2, 4, '#7c2d12');
+      // Easter Egg 2 (Right-top): Sleeping pixel black cat curled on mossy stone ledge!
+      rect(398, 80, 14, 8, '#0f172a'); rect(395, 76, 8, 7, '#0f172a');
+      rect(395, 74, 2, 2, '#1e293b'); rect(401, 74, 2, 2, '#1e293b'); // cat ears
+      rect(411, 84, 5, 2, '#0f172a'); rect(415, 82, 2, 3, '#1e293b'); // curled tail
+    } else if (id === 'plague_crypt') {
+      // Catacomb stone alcoves, bubbling emerald pools, skull piles & iron grate
+      drawLedge(14, 54, 82, 56, '#14261f', '#07120e');
+      drawLedge(384, 54, 82, 56, '#14261f', '#07120e');
+      // Toxic green pools
+      rect(22, 164, 72, 44, '#064e3b'); rect(26, 168, 64, 36, '#047857'); rect(30, 172, 56, 28, '#10b981');
+      rect(386, 168, 70, 42, '#064e3b'); rect(390, 172, 62, 34, '#047857'); rect(394, 176, 54, 26, '#10b981');
+      // Iron crypt grate (left top) — Easter Egg: glowing eyes inside (animated live)
+      rect(34, 66, 34, 28, '#050a08');
+      for (let gx = 38; gx <= 64; gx += 6) rect(gx, 66, 2, 28, '#334155');
+      rect(34, 66, 34, 2, '#475569'); rect(34, 92, 34, 2, '#475569');
+      // Easter Egg (Right top): Glowing Alchemist Bottle + tiny skull
+      rect(412, 76, 10, 12, '#15803d'); rect(414, 78, 6, 8, '#4ade80');
+      rect(415, 72, 4, 4, '#94a3b8'); rect(414, 71, 6, 2, '#78350f');
+      rect(430, 82, 7, 6, '#e2e8f0'); rect(431, 84, 2, 2, '#0f172a'); rect(434, 84, 2, 2, '#0f172a');
+    } else if (id === 'twilight_garden') {
+      // Stone garden islands, twilight trees, glowing mushroom circle & stone well
+      drawLedge(14, 52, 84, 60, '#221a3a', '#0e0a1a');
+      drawLedge(16, 160, 80, 58, '#221a3a', '#0e0a1a');
+      drawLedge(382, 50, 84, 62, '#221a3a', '#0e0a1a');
+      drawLedge(384, 160, 80, 58, '#221a3a', '#0e0a1a');
+      // Twilight trees (gnarled trunks + violet canopy)
+      rect(38, 66, 6, 24, '#3b2447'); rect(26, 52, 30, 18, '#4c1d95'); rect(30, 48, 22, 10, '#6d28d9');
+      rect(424, 174, 6, 24, '#3b2447'); rect(412, 160, 30, 18, '#4c1d95'); rect(416, 156, 22, 10, '#7c3aed');
+      // Easter Egg 1 (Left bottom): Glowing pixel mushroom ring
+      const mush = [[34, 182], [52, 174], [68, 184], [46, 198], [62, 196]];
+      for (const [mx, my] of mush) {
+        rect(mx + 1, my + 3, 2, 4, '#e2e8f0');
+        rect(mx - 1, my, 6, 3, '#c084fc');
+        rect(mx + 1, my, 2, 1, '#fef08a');
+      }
+      // Easter Egg 2 (Right top): Ancient Wishing Well (fairy hovers live above it)
+      rect(406, 78, 26, 16, '#475569'); rect(408, 80, 22, 10, '#1e1b4b');
+      rect(406, 76, 26, 3, '#94a3b8'); rect(408, 62, 2, 15, '#78350f'); rect(428, 62, 2, 15, '#78350f');
+      rect(404, 58, 30, 5, '#581c87');
+    } else if (id === 'frost_library') {
+      // Mahogany bookshelves, frozen carpets, crystal desks
+      drawLedge(12, 46, 88, 64, '#162d42', '#091521');
+      drawLedge(14, 158, 84, 62, '#162d42', '#091521');
+      drawLedge(380, 46, 88, 64, '#162d42', '#091521');
+      drawLedge(382, 158, 84, 62, '#162d42', '#091521');
+      // Bookshelves with colorful pixel book spines
+      const drawShelf = (sx, sy) => {
+        rect(sx, sy, 48, 28, '#451a03'); rect(sx + 2, sy + 2, 44, 24, '#291003');
+        const cols = ['#e84855', '#38bdf8', '#f5a623', '#4ade80', '#c084fc', '#f8fafc'];
+        for (let row = 0; row < 2; row++) {
+          rect(sx + 2, sy + 12 + row * 12, 44, 2, '#78350f');
+          for (let bx = 0; bx < 10; bx++) {
+            rect(sx + 4 + bx * 4, sy + 4 + row * 12, 3, 8, cols[(bx + row * 3) % cols.length]);
+          }
+        }
+      };
+      drawShelf(26, 56);
+      drawShelf(396, 56);
+      // Easter Egg 1 (Right bottom): Tiny pixel snowman holding a mini steel shield!
+      rect(418, 192, 14, 12, '#e0f2fe'); rect(420, 182, 10, 10, '#f0f9ff');
+      rect(422, 185, 2, 2, '#0f172a'); rect(426, 185, 2, 2, '#0f172a');
+      rect(424, 187, 4, 2, '#f97316'); // carrot nose
+      rect(412, 189, 6, 10, '#94a3b8'); rect(413, 190, 4, 8, '#38bdf8'); // mini shield!
+      // Easter Egg 2 (Left bottom): Lectern pedestal (levitating golden book animated live)
+      rect(48, 192, 16, 14, '#3b82a6'); rect(44, 190, 24, 4, '#bae6fd');
+    } else if (id === 'crimson_forge') {
+      // Molten lava channels flanking both sides of the arena + iron catwalks
+      rect(10, 26, 94, 218, '#450a0a'); rect(16, 32, 82, 206, '#9a3412'); rect(22, 38, 70, 194, '#ea580c');
+      rect(376, 26, 94, 218, '#450a0a'); rect(382, 32, 82, 206, '#9a3412'); rect(388, 38, 70, 194, '#ea580c');
+      // Stone islands over the magma
+      drawLedge(24, 56, 66, 52, '#2b1917', '#140a09');
+      drawLedge(28, 166, 58, 48, '#2b1917', '#140a09');
+      drawLedge(390, 56, 66, 52, '#2b1917', '#140a09');
+      drawLedge(394, 166, 58, 48, '#2b1917', '#140a09');
+      // Hanging chains connecting arena walls to outer islands
+      for (let cx2 = 90; cx2 < 120; cx2 += 6) { rect(cx2, 78, 4, 2, '#64748b'); rect(cx2 + 2, 80, 4, 2, '#475569'); }
+      for (let cx2 = 360; cx2 < 390; cx2 += 6) { rect(cx2, 78, 4, 2, '#64748b'); rect(cx2 + 2, 80, 4, 2, '#475569'); }
+      // Easter Egg 1 (Left top): Mini Anvil & Golden Forge Hammer
+      rect(44, 80, 24, 6, '#64748b'); rect(48, 86, 16, 5, '#475569'); rect(42, 91, 28, 4, '#334155');
+      rect(55, 70, 2, 10, '#78350f'); rect(51, 68, 10, 4, '#f5a623');
+      // Easter Egg 2 (Right bottom): Tiny Golden Rubber Ducky chilling on a lava rock!
+      rect(418, 186, 10, 7, '#facc15'); rect(423, 181, 6, 6, '#fde047');
+      rect(429, 183, 3, 2, '#f97316'); rect(426, 182, 1, 1, '#0f172a');
+    } else if (id === 'golden_ruins') {
+      // Sunken temple columns, sandstone ruins, gold coin piles
+      drawLedge(12, 48, 88, 60, '#332815', '#171108');
+      drawLedge(16, 160, 82, 58, '#332815', '#171108');
+      drawLedge(380, 48, 88, 60, '#332815', '#171108');
+      drawLedge(382, 160, 82, 58, '#332815', '#171108');
+      drawPillar(24, 54, 38, '#78350f', '#facc15', '#92400e');
+      drawPillar(440, 54, 38, '#78350f', '#facc15', '#92400e');
+      // Gold coin mounds
+      rect(52, 88, 20, 6, '#d97706'); rect(56, 84, 12, 5, '#facc15'); rect(59, 82, 6, 3, '#fef08a');
+      // Easter Egg (Right bottom): Treasure Chest (Mimic peeking with a tiny eye!)
+      rect(408, 178, 24, 16, '#92400e'); rect(408, 178, 24, 4, '#facc15'); rect(408, 190, 24, 4, '#facc15');
+      rect(410, 184, 20, 4, '#0c0a09'); // ajar mouth
+      rect(413, 184, 2, 2, '#ffffff'); rect(421, 184, 2, 2, '#ffffff'); // teeth
+      rect(418, 185, 3, 2, '#ef4444'); // mimic eye
+    } else if (id === 'cursed_marsh') {
+      // Murky teal bog water + wooden piers + lily pads + dead trees
+      rect(10, 24, 96, 222, '#071b1e'); rect(16, 30, 84, 210, '#0d2d33');
+      rect(374, 24, 96, 222, '#071b1e'); rect(380, 30, 84, 210, '#0d2d33');
+      // Wooden boardwalk piers
+      for (let py = 54; py <= 98; py += 7) rect(24, py, 54, 5, '#5c3a1e');
+      for (let py = 166; py <= 204; py += 7) rect(400, py, 54, 5, '#5c3a1e');
+      // Lily pads
+      rect(42, 178, 18, 12, '#15803d'); rect(44, 180, 14, 8, '#22c55e');
+      rect(412, 76, 22, 14, '#15803d'); rect(415, 78, 16, 10, '#22c55e');
+      // Easter Egg (Right top): Tiny green pixel frog wearing a golden crown on the lily pad!
+      rect(419, 77, 8, 6, '#4ade80'); rect(420, 75, 2, 2, '#fef08a'); rect(424, 75, 2, 2, '#fef08a');
+      rect(421, 72, 4, 3, '#facc15'); rect(421, 71, 1, 2, '#fef08a'); rect(424, 71, 1, 2, '#fef08a'); // tiny crown
+    } else if (id === 'obsidian_spire') {
+      // Floating obsidian islands over purple abyss + glowing amethyst obelisks
+      drawLedge(16, 52, 78, 52, '#211938', '#0c0918');
+      drawLedge(24, 164, 68, 48, '#211938', '#0c0918');
+      drawLedge(386, 54, 78, 52, '#211938', '#0c0918');
+      drawLedge(388, 162, 70, 50, '#211938', '#0c0918');
+      // Glowing obelisks
+      rect(46, 58, 12, 30, '#3b0764'); rect(49, 62, 6, 22, '#a855f7'); rect(51, 66, 2, 14, '#f0abfc');
+      // Easter Egg (Right top): Swirling Mini Portal with a pixel wizard hat beside it
+      rect(412, 64, 20, 28, '#581c87'); rect(415, 67, 14, 22, '#a855f7'); rect(418, 70, 8, 16, '#f5d0fe');
+      rect(438, 88, 12, 3, '#1e1b4b'); rect(441, 82, 6, 6, '#312e81'); rect(443, 79, 2, 3, '#f5a623');
+    } else if (id === 'crystal_caverns') {
+      // Giant cyan & sapphire crystal clusters + subterranean blue water
+      drawLedge(14, 48, 84, 58, '#132d40', '#07141f');
+      drawLedge(16, 160, 80, 56, '#132d40', '#07141f');
+      drawLedge(382, 48, 84, 58, '#132d40', '#07141f');
+      drawLedge(384, 160, 80, 56, '#132d40', '#07141f');
+      const drawCrystal = (x, y, h2, col, hi) => {
+        rect(x, y, 8, h2, col); rect(x + 2, y - 4, 4, 4, hi); rect(x + 2, y, 2, h2 - 2, hi);
+      };
+      drawCrystal(28, 66, 24, '#0284c7', '#7dd3fc');
+      drawCrystal(40, 74, 16, '#0ea5e9', '#e0f2fe');
+      drawCrystal(430, 64, 26, '#0284c7', '#7dd3fc');
+      drawCrystal(442, 74, 16, '#38bdf8', '#ffffff');
+      // Easter Egg (Left bottom): Rainbow Prism Gem on a stone plinth
+      rect(44, 192, 20, 8, '#334155');
+      rect(50, 180, 8, 12, '#f472b6'); rect(52, 182, 4, 8, '#38bdf8'); rect(53, 184, 2, 4, '#fef08a');
+    } else if (id === 'void_tower') {
+      // Deep cosmos starfield & nebula clouds outside the floating arena!
+      for (let i = 0; i < 65; i++) {
+        const sx = (i * 73 + 11) % CANVAS_W;
+        const sy = (i * 47 + 7) % CANVAS_H;
+        if (sx > area.left - 8 && sx < area.right + 8 && sy > area.top - 8 && sy < area.bottom + 8) continue;
+        rect(sx, sy, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1, i % 3 === 0 ? '#fef08a' : (i % 2 === 0 ? '#c4b5fd' : '#7dd3fc'));
+      }
+      // Easter Egg 1 (Left top): Tiny Pixel Ringed Planet (Saturn) floating in space!
+      rect(46, 72, 16, 16, '#f59e0b'); rect(48, 70, 12, 20, '#d97706'); rect(48, 74, 10, 4, '#fde68a');
+      rect(36, 79, 36, 3, '#7dd3fc'); rect(40, 78, 28, 1, '#e0f2fe');
+      // Easter Egg 2 (Right bottom): Drifting Porcelain Skibidi Relic floating in the Void!
+      rect(418, 182, 14, 12, '#f8fafc'); rect(420, 174, 10, 8, '#e2e8f0');
+      rect(422, 170, 6, 5, '#f5a623'); rect(423, 172, 1, 1, '#0f172a'); rect(426, 172, 1, 1, '#0f172a');
+    } else if (id === 'royal_hallway') {
+      // Marble colonnade + crimson banners + armored shieldbearer statues!
+      drawLedge(14, 34, 86, 202, '#24131c', '#12080d');
+      drawLedge(380, 34, 86, 202, '#24131c', '#12080d');
+      drawPillar(22, 52, 34, '#6b122b', '#f5a623', '#4c0519');
+      drawPillar(22, 174, 34, '#6b122b', '#f5a623', '#4c0519');
+      drawPillar(440, 52, 34, '#6b122b', '#f5a623', '#4c0519');
+      drawPillar(440, 174, 34, '#6b122b', '#f5a623', '#4c0519');
+      // Crimson royal banners
+      for (const bx of [58, 404]) {
+        rect(bx, 48, 18, 34, '#9f1239'); rect(bx + 2, 50, 14, 28, '#be123c');
+        rect(bx + 7, 56, 4, 14, '#f5a623'); rect(bx + 4, 61, 10, 4, '#f5a623');
+      }
+      // Easter Egg (Right bottom): Golden Crown resting on a crimson velvet pillow
+      rect(406, 186, 22, 10, '#9f1239'); rect(408, 188, 18, 6, '#e11d48');
+      rect(411, 181, 12, 5, '#f5a623'); rect(411, 178, 2, 3, '#fde047'); rect(416, 177, 2, 4, '#fde047'); rect(421, 178, 2, 3, '#fde047');
+    } else {
+      // Throne Room — Grand cathedral stained glass rays, ornate pillars & ancient shield relic
+      drawLedge(12, 32, 90, 206, '#23101a', '#0f050a');
+      drawLedge(378, 32, 90, 206, '#23101a', '#0f050a');
+      // Stained glass light shafts on outer walls
+      g.fillStyle = 'rgba(245, 166, 35, 0.09)';
+      g.fillRect(24, 38, 26, 194);
+      g.fillRect(430, 38, 26, 194);
+      g.fillStyle = 'rgba(232, 72, 85, 0.1)';
+      g.fillRect(60, 38, 22, 194);
+      g.fillRect(398, 38, 22, 194);
+      drawPillar(22, 54, 36, '#7f1d1d', '#fde047', '#450a0a');
+      drawPillar(22, 176, 36, '#7f1d1d', '#fde047', '#450a0a');
+      drawPillar(440, 54, 36, '#7f1d1d', '#fde047', '#450a0a');
+      drawPillar(440, 176, 36, '#7f1d1d', '#fde047', '#450a0a');
+      // Easter Egg (Left center): Ancient Cracked Hero Shield Monument with golden aura
+      rect(52, 122, 24, 28, '#475569'); rect(54, 124, 20, 22, '#94a3b8');
+      rect(62, 127, 4, 16, '#f5a623'); rect(57, 132, 14, 4, '#f5a623');
+      rect(58, 128, 12, 1, '#0f172a'); // battle crack
+    }
+
+    // 3. Soul-Knight Style Thick 3D-Perspective Room Walls Framing the Square Arena
+    // Outer drop shadow around the square room
+    rect(area.left - 11, area.top - 9, w + 22, h + 22, 'rgba(0, 0, 0, 0.55)');
+
+    // Top wall (thick 3D masonry face + top cornice)
+    rect(area.left - 8, area.top - 12, w + 16, 13, b.wall);
+    rect(area.left - 8, area.top - 13, w + 16, 3, b.wallTrim);
+    // Stone brick joints along top wall
+    for (let bx = area.left; bx < area.right - 8; bx += 18) {
+      rect(bx, area.top - 10, 1, 9, 'rgba(0,0,0,0.34)');
+      rect(bx + 1, area.top - 10, 16, 1, 'rgba(255,255,255,0.12)');
+    }
+    // Bottom wall parapet
+    rect(area.left - 8, area.bottom - 1, w + 16, 11, b.wall);
+    rect(area.left - 8, area.bottom + 8, w + 16, 3, '#090c12');
+    rect(area.left - 8, area.bottom, w + 16, 2, b.wallTrim);
+
+    // Left & right thick side walls with pilasters
+    rect(area.left - 8, area.top - 10, 9, h + 19, b.wall);
+    rect(area.right - 1, area.top - 10, 9, h + 19, b.wall);
+    rect(area.left - 8, area.top - 10, 2, h + 19, b.wallTrim);
+    rect(area.right + 6, area.top - 10, 2, h + 19, 'rgba(0,0,0,0.45)');
+    for (let by = area.top + 12; by < area.bottom - 12; by += 28) {
+      rect(area.left - 7, by, 7, 2, 'rgba(0,0,0,0.35)');
+      rect(area.right, by, 7, 2, 'rgba(0,0,0,0.35)');
+    }
+
+    // Ornate North & South Dungeon Archways (Soul Knight room doors!)
+    rect(cx - 18, area.top - 12, 36, 12, '#0b0e14');
+    rect(cx - 20, area.top - 13, 40, 3, b.wallTrim);
+    rect(cx - 20, area.top - 12, 4, 12, b.wallTrim);
+    rect(cx + 16, area.top - 12, 4, 12, b.wallTrim);
+    // Iron portcullis bars across north gate
+    for (let gx = cx - 14; gx <= cx + 14; gx += 7) {
+      rect(gx, area.top - 10, 2, 10, '#475569');
+    }
+    // South entrance threshold mat
+    rect(cx - 16, area.bottom, 32, 9, '#11151f');
+    rect(cx - 18, area.bottom, 3, 10, b.wallTrim);
+    rect(cx + 15, area.bottom, 3, 10, b.wallTrim);
+
+    // 4. Checkered Pixel-Stone Floor Tiles inside the Square Arena
+    const tile = 18;
+    for (let y = area.top, row = 0; y < area.bottom; y += tile, row++) {
+      for (let x = area.left, col = 0; x < area.right; x += tile, col++) {
+        const tw = Math.min(tile, area.right - x);
+        const th = Math.min(tile, area.bottom - y);
+        g.fillStyle = (row + col) % 2 === 0 ? b.floor1 : b.floor2;
+        g.fillRect(x, y, tw, th);
+        g.fillStyle = 'rgba(255, 255, 255, 0.035)';
+        g.fillRect(x + 1, y + 1, Math.max(1, tw - 2), 1);
+      }
+    }
+    // Cast top-wall drop shadow onto the arena floor for crisp 3D depth
+    g.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    g.fillRect(area.left, area.top, w, 5);
+
+    // 5. Biome-specific architectural floor motifs
+    if (b.motif === 'courtyard') {
+      g.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      g.lineWidth = 2;
+      g.strokeRect(area.left + 22, area.top + 22, w - 44, h - 44);
+      g.beginPath(); g.arc(cx, cy, 34, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = 'rgba(74, 222, 128, 0.28)';
+      g.fillRect(area.left + 4, area.top + 4, 14, 5);
+      g.fillRect(area.left + 4, area.top + 4, 5, 14);
+      g.fillRect(area.right - 18, area.bottom - 9, 14, 5);
+      g.fillRect(area.right - 9, area.bottom - 18, 5, 14);
+    } else if (b.motif === 'rune_circle') {
+      g.strokeStyle = b.torchGlow;
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(cx, cy, 52, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(cx, cy, 32, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = b.torchGlow;
+      g.fillRect(cx - 2, cy - 52, 4, 104);
+      g.fillRect(cx - 52, cy - 2, 104, 4);
+    } else if (b.motif === 'garden') {
+      g.fillStyle = 'rgba(192, 132, 252, 0.12)';
+      g.fillRect(cx - 18, area.top + 6, 36, h - 12);
+      g.fillRect(area.left + 6, cy - 18, w - 12, 36);
+      g.fillStyle = b.accent;
+      const pts = [[28, 28], [w - 30, 28], [28, h - 30], [w - 30, h - 30]];
+      for (const [ox, oy] of pts) {
+        g.fillRect(area.left + ox, area.top + oy, 3, 3);
+        g.fillRect(area.left + ox + 5, area.top + oy + 3, 2, 2);
+      }
+    } else if (b.motif === 'crystals') {
+      g.strokeStyle = 'rgba(186, 230, 253, 0.22)';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(cx, cy - 42); g.lineTo(cx + 42, cy); g.lineTo(cx, cy + 42); g.lineTo(cx - 42, cy);
+      g.closePath(); g.stroke();
+      g.fillStyle = b.wallTrim;
+      g.fillRect(area.left + 5, area.top + 14, 4, 10);
+      g.fillRect(area.right - 9, area.top + 14, 4, 10);
+      g.fillRect(area.left + 5, area.bottom - 24, 4, 10);
+      g.fillRect(area.right - 9, area.bottom - 24, 4, 10);
+    } else if (b.motif === 'forge') {
+      g.fillStyle = 'rgba(249, 115, 22, 0.22)';
+      g.fillRect(area.left + 12, area.top + 12, w - 24, 4);
+      g.fillRect(area.left + 12, area.bottom - 16, w - 24, 4);
+      g.fillStyle = 'rgba(253, 224, 71, 0.25)';
+      g.fillRect(cx - 18, cy - 6, 36, 12);
+      g.fillRect(cx - 10, cy + 6, 20, 8);
+    } else if (b.motif === 'sun_mosaic') {
+      g.strokeStyle = 'rgba(250, 204, 21, 0.25)';
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(cx, cy, 46, 0, Math.PI * 2); g.stroke();
+      g.strokeRect(cx - 32, cy - 32, 64, 64);
+    } else if (b.motif === 'void_stars') {
+      g.strokeStyle = 'rgba(245, 166, 35, 0.25)';
+      g.lineWidth = 1.5;
+      g.beginPath(); g.arc(cx, cy, 40, 0, Math.PI * 2); g.stroke();
+    } else if (b.motif === 'royal_carpet' || b.motif === 'throne_room') {
+      const cw = b.motif === 'throne_room' ? 68 : 48;
+      g.fillStyle = '#6b0f26';
+      g.fillRect(cx - cw / 2, area.top + 4, cw, h - 8);
+      g.fillStyle = '#881337';
+      g.fillRect(cx - cw / 2 + 4, area.top + 4, cw - 8, h - 8);
+      g.fillStyle = '#f5a623';
+      g.fillRect(cx - cw / 2 + 2, area.top + 4, 2, h - 8);
+      g.fillRect(cx + cw / 2 - 4, area.top + 4, 2, h - 8);
+
+      if (b.motif === 'throne_room') {
+        g.fillStyle = 'rgba(245, 166, 35, 0.08)';
+        g.fillRect(area.left + 14, area.top + 6, 26, h - 12);
+        g.fillRect(area.right - 40, area.top + 6, 26, h - 12);
+        g.fillStyle = '#4c0519';
+        g.fillRect(cx - 28, area.top + 3, 56, 24);
+        g.strokeStyle = '#f5a623';
+        g.lineWidth = 1.5;
+        g.strokeRect(cx - 28, area.top + 3, 56, 24);
+        g.fillStyle = '#d97706';
+        g.fillRect(cx - 14, area.top + 5, 28, 16);
+        g.fillStyle = '#facc15';
+        g.fillRect(cx - 11, area.top + 7, 22, 10);
+        g.fillStyle = '#9f1239';
+        g.fillRect(cx - 8, area.top + 10, 16, 8);
+        g.fillStyle = '#fef08a';
+        g.fillRect(cx - 5, area.top + 6, 10, 3);
+      }
+    }
+
+    // Crisp inner rim highlight around arena play area
+    g.strokeStyle = b.wallTrim;
+    g.lineWidth = 1;
+    g.strokeRect(area.left + 0.5, area.top + 0.5, w - 1, h - 1);
+
+    return off;
+  }
+
+  function drawBiomeExteriorLive(area, b, now) {
+    const id = b.id || 'citadel_gates';
+    const pulse = (Math.sin(now * 0.005) + 1) * 0.5;
+    const blink = Math.sin(now * 0.0022) > -0.82;
+
+    // Animated Easter Egg details per biome
+    if (id === 'citadel_gates') {
+      // Sleeping cat's glowing yellow eyes blink slowly + tiny Zzz sparkle
+      if (blink) {
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(397, 79, 1, 1);
+        ctx.fillRect(400, 79, 1, 1);
+      }
+      const glint = Math.sin(now * 0.007) > 0.65;
+      if (glint) { ctx.fillStyle = '#ffffff'; ctx.fillRect(56, 180, 2, 2); }
+    } else if (id === 'plague_crypt') {
+      // Blinking crimson eyes peering from the dark crypt grate!
+      if (blink) {
+        ctx.fillStyle = '#ff2a55';
+        ctx.fillRect(45, 79, 2, 2);
+        ctx.fillRect(53, 79, 2, 2);
+      }
+      // Rising green bubbles in toxic pools
+      for (let k = 0; k < 3; k++) {
+        const bp = ((now * 0.001 + k * 0.37) % 1);
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(34 + k * 18, Math.round(196 - bp * 18), 2, 2);
+        ctx.fillRect(398 + k * 16, Math.round(198 - ((bp + 0.4) % 1) * 18), 2, 2);
+      }
+    } else if (id === 'twilight_garden') {
+      // Tiny glowing pixel fairy orbiting above the wishing well!
+      const fx = 419 + Math.cos(now * 0.0035) * 9;
+      const fy = 68 + Math.sin(now * 0.007) * 4;
+      ctx.fillStyle = 'rgba(240, 171, 252, 0.32)';
+      ctx.beginPath(); ctx.arc(fx, fy, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(fx - 1), Math.round(fy - 1), 2, 2);
+    } else if (id === 'frost_library') {
+      // Levitating golden spellbook bobbing gently above the lectern!
+      const by = Math.round(179 + Math.sin(now * 0.004) * 2.5);
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+      ctx.beginPath(); ctx.arc(56, by + 3, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f5a623'; ctx.fillRect(50, by, 12, 6);
+      ctx.fillStyle = '#fef9c3'; ctx.fillRect(51, by + 1, 4, 4); ctx.fillRect(57, by + 1, 4, 4);
+    } else if (id === 'crimson_forge') {
+      // Glowing molten lava bubbles & anvil ember spark
+      for (let k = 0; k < 4; k++) {
+        const phase = (now * 0.002 + k * 0.25) % 1;
+        ctx.fillStyle = phase > 0.5 ? '#fef08a' : '#fb923c';
+        ctx.fillRect(26 + (k * 17) % 58, 122 + (k * 23) % 34, 3, 2);
+        ctx.fillRect(392 + (k * 19) % 56, 124 + (k * 21) % 32, 3, 2);
+      }
+    } else if (id === 'golden_ruins') {
+      // Glinting treasure & blinking mimic eye
+      if (Math.sin(now * 0.006) > 0.5) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(60, 82, 2, 2);
+        ctx.fillRect(421, 179, 2, 2);
+      }
+    } else if (id === 'cursed_marsh') {
+      // Ripples around the crowned frog's lily pad
+      ctx.strokeStyle = `rgba(94, 234, 212, ${(0.12 + pulse * 0.16).toFixed(2)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(423, 83, 13 + pulse * 4, 0, Math.PI * 2); ctx.stroke();
+    } else if (id === 'obsidian_spire') {
+      // Pulsing arcane portal shimmer
+      ctx.fillStyle = `rgba(245, 208, 254, ${(0.2 + pulse * 0.35).toFixed(2)})`;
+      ctx.fillRect(417, 69, 10, 18);
+    } else if (id === 'crystal_caverns') {
+      // Rainbow prism shimmer
+      const prismCols = ['#f472b6', '#38bdf8', '#4ade80', '#facc15'];
+      ctx.fillStyle = prismCols[Math.floor(now / 260) % prismCols.length];
+      ctx.fillRect(52, 182, 4, 8);
+    } else if (id === 'void_tower') {
+      // Twinkling outer cosmos & gentle Skibidi relic glow
+      for (let s = 0; s < 12; s++) {
+        const sx = area.left + 14 + ((s * 53) % (area.right - area.left - 28));
+        const sy = area.top + 14 + ((s * 37) % (area.bottom - area.top - 28));
+        const tw = Math.sin(now * 0.006 + s) > 0 ? 0.55 : 0.2;
+        ctx.fillStyle = `rgba(255, 201, 102, ${tw})`;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+      ctx.fillStyle = `rgba(254, 240, 138, ${(0.14 + pulse * 0.18).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(425, 182, 11, 0, Math.PI * 2); ctx.fill();
+    } else if (id === 'throne_room') {
+      // Golden aura around the ancient Hero Shield monument
+      ctx.fillStyle = `rgba(250, 204, 21, ${(0.12 + pulse * 0.14).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(64, 136, 18, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Exterior wall-mounted flickering sconces on left & right walls of the room
+    const sconcePts = [
+      [area.left - 11, area.top + 48],
+      [area.left - 11, area.bottom - 48],
+      [area.right + 11, area.top + 48],
+      [area.right + 11, area.bottom - 48],
+    ];
+    const sf = Math.sin(now * 0.015) * 1.8;
+    for (const [sx, sy] of sconcePts) {
+      ctx.fillStyle = b.torchGlow;
+      ctx.beginPath(); ctx.arc(sx, sy, 12 + sf, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = b.torch;
+      ctx.fillRect(Math.round(sx - 2), Math.round(sy - 2), 4, 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(sx - 1), Math.round(sy - 1), 2, 2);
+    }
+
+    // Full-screen floating ambient biome motes (across entire 480x270 view!)
+    for (let m = 0; m < 18; m++) {
+      const mx = ((m * 59 + now * (0.007 + (m % 3) * 0.004)) % CANVAS_W);
+      const my = CANVAS_H - ((m * 37 + now * (0.01 + (m % 4) * 0.003)) % CANVAS_H);
+      const alpha = 0.14 + 0.12 * Math.sin(now * 0.005 + m * 1.7);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = m % 2 === 0 ? b.torch : b.accent;
+      ctx.fillRect(Math.round(mx), Math.round(my), m % 3 === 0 ? 2 : 1, m % 3 === 0 ? 2 : 1);
+      ctx.restore();
+    }
+  }
+
   function drawStoneArena(area, biome) {
     const b = biome || getBiomeForWave(1);
     const now = performance.now();
@@ -4569,135 +5319,17 @@
     const cx = Math.round(area.left + w / 2);
     const cy = Math.round(area.top + h / 2);
 
-    // Outer ambient backdrop matching biome
-    ctx.fillStyle = b.bg;
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-    // Checkered pixel-stone floor tiles
-    const tile = 18;
-    for (let y = area.top, row = 0; y < area.bottom; y += tile, row++) {
-      for (let x = area.left, col = 0; x < area.right; x += tile, col++) {
-        const tw = Math.min(tile, area.right - x);
-        const th = Math.min(tile, area.bottom - y);
-        ctx.fillStyle = (row + col) % 2 === 0 ? b.floor1 : b.floor2;
-        ctx.fillRect(x, y, tw, th);
-        // Subtle pixel bevel highlight on top edge of each tile
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
-        ctx.fillRect(x + 1, y + 1, Math.max(1, tw - 2), 1);
-      }
+    // Draw cached 480x270 Soul Knight biome exterior + square room walls + floor
+    const cacheKey = `${b.id}_${area.left}_${area.right}_${area.top}_${area.bottom}`;
+    if (!biomeExteriorCache[cacheKey]) {
+      biomeExteriorCache[cacheKey] = buildBiomeExteriorCanvas(area, b);
     }
+    ctx.drawImage(biomeExteriorCache[cacheKey], 0, 0);
 
-    // Biome-specific architectural floor motifs
-    if (b.motif === 'courtyard') {
-      // Mossy stone courtyard with central crest & green corner ivy
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(area.left + 22, area.top + 22, w - 44, h - 44);
-      ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = 'rgba(74, 222, 128, 0.28)';
-      ctx.fillRect(area.left + 4, area.top + 4, 14, 5);
-      ctx.fillRect(area.left + 4, area.top + 4, 5, 14);
-      ctx.fillRect(area.right - 18, area.bottom - 9, 14, 5);
-      ctx.fillRect(area.right - 9, area.bottom - 18, 5, 14);
-    } else if (b.motif === 'rune_circle') {
-      ctx.strokeStyle = b.torchGlow;
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(cx, cy, 52, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx, cy, 32, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = b.torchGlow;
-      ctx.fillRect(cx - 2, cy - 52, 4, 104);
-      ctx.fillRect(cx - 52, cy - 2, 104, 4);
-    } else if (b.motif === 'garden') {
-      // Twilight garden stone path + glowing lavender flower patches
-      ctx.fillStyle = 'rgba(192, 132, 252, 0.12)';
-      ctx.fillRect(cx - 18, area.top + 6, 36, h - 12);
-      ctx.fillRect(area.left + 6, cy - 18, w - 12, 36);
-      ctx.fillStyle = b.accent;
-      const pts = [[28, 28], [w - 30, 28], [28, h - 30], [w - 30, h - 30]];
-      for (const [ox, oy] of pts) {
-        ctx.fillRect(area.left + ox, area.top + oy, 3, 3);
-        ctx.fillRect(area.left + ox + 5, area.top + oy + 3, 2, 2);
-      }
-    } else if (b.motif === 'crystals') {
-      // Ice/crystal floor reflections + glowing corner crystal shards
-      ctx.strokeStyle = 'rgba(186, 230, 253, 0.22)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - 42); ctx.lineTo(cx + 42, cy); ctx.lineTo(cx, cy + 42); ctx.lineTo(cx - 42, cy);
-      ctx.closePath(); ctx.stroke();
-      ctx.fillStyle = b.wallTrim;
-      ctx.fillRect(area.left + 5, area.top + 14, 4, 10);
-      ctx.fillRect(area.right - 9, area.top + 14, 4, 10);
-      ctx.fillRect(area.left + 5, area.bottom - 24, 4, 10);
-      ctx.fillRect(area.right - 9, area.bottom - 24, 4, 10);
-    } else if (b.motif === 'forge') {
-      // Glowing magma channels along edges & anvil emblem in center
-      ctx.fillStyle = 'rgba(249, 115, 22, 0.22)';
-      ctx.fillRect(area.left + 12, area.top + 12, w - 24, 4);
-      ctx.fillRect(area.left + 12, area.bottom - 16, w - 24, 4);
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
-      ctx.fillRect(cx - 18, cy - 6, 36, 12);
-      ctx.fillRect(cx - 10, cy + 6, 20, 8);
-    } else if (b.motif === 'sun_mosaic') {
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.25)';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(cx, cy, 46, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeRect(cx - 32, cy - 32, 64, 64);
-    } else if (b.motif === 'void_stars') {
-      for (let s = 0; s < 18; s++) {
-        const sx = area.left + 14 + ((s * 53) % (w - 28));
-        const sy = area.top + 14 + ((s * 37) % (h - 28));
-        const tw = Math.sin(now * 0.006 + s) > 0 ? 0.55 : 0.2;
-        ctx.fillStyle = `rgba(255, 201, 102, ${tw})`;
-        ctx.fillRect(sx, sy, 2, 2);
-      }
-      ctx.strokeStyle = 'rgba(245, 166, 35, 0.25)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(cx, cy, 40, 0, Math.PI * 2); ctx.stroke();
-    } else if (b.motif === 'royal_carpet' || b.motif === 'throne_room') {
-      // Royal crimson velvet carpet with ornate golden trim
-      const cw = b.motif === 'throne_room' ? 68 : 48;
-      ctx.fillStyle = '#6b0f26';
-      ctx.fillRect(cx - cw / 2, area.top + 4, cw, h - 8);
-      ctx.fillStyle = '#881337';
-      ctx.fillRect(cx - cw / 2 + 4, area.top + 4, cw - 8, h - 8);
-      ctx.fillStyle = '#f5a623';
-      ctx.fillRect(cx - cw / 2 + 2, area.top + 4, 2, h - 8);
-      ctx.fillRect(cx + cw / 2 - 4, area.top + 4, 2, h - 8);
+    // Live animated exterior details, Easter eggs, outer sconces & full-screen motes
+    drawBiomeExteriorLive(area, b, now);
 
-      if (b.motif === 'throne_room') {
-        // Grand Stained-Glass Light Beams + Ornate Golden Throne at the top of the hall!
-        ctx.fillStyle = 'rgba(245, 166, 35, 0.08)';
-        ctx.fillRect(area.left + 14, area.top + 6, 26, h - 12);
-        ctx.fillRect(area.right - 40, area.top + 6, 26, h - 12);
-        // Golden Throne Dais at top center
-        ctx.fillStyle = '#4c0519';
-        ctx.fillRect(cx - 28, area.top + 3, 56, 24);
-        ctx.strokeStyle = '#f5a623';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(cx - 28, area.top + 3, 56, 24);
-        // Golden Throne back & armrests
-        ctx.fillStyle = '#d97706';
-        ctx.fillRect(cx - 14, area.top + 5, 28, 16);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(cx - 11, area.top + 7, 22, 10);
-        ctx.fillStyle = '#9f1239';
-        ctx.fillRect(cx - 8, area.top + 10, 16, 8);
-        // Crown emblem on throne
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(cx - 5, area.top + 6, 10, 3);
-      }
-    }
-
-    // Rich double-layered arena border
-    ctx.strokeStyle = b.wall;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(area.left - 1, area.top - 1, w + 2, h + 2);
-    ctx.strokeStyle = b.wallTrim;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(area.left + 1, area.top + 1, w - 2, h - 2);
-
-    // Flickering biome braziers / lanterns in the 4 corners
+    // Flickering interactive danger braziers in the 4 inner corners of the arena
     const flicker = Math.sin(now * 0.014) * 2;
     const corners = [
       [area.left + 8, area.top + 8],
@@ -4716,22 +5348,10 @@
       ctx.fillRect(tx - 1, ty - 1, 2, 2);
     }
 
-    // Subtle floating ambient biome motes (embers / snow / spores / starlight)
-    for (let m = 0; m < 12; m++) {
-      const mx = area.left + 10 + ((m * 43 + now * (0.008 + (m % 3) * 0.004)) % Math.max(10, w - 20));
-      const my = area.bottom - 10 - ((m * 29 + now * (0.011 + (m % 4) * 0.003)) % Math.max(10, h - 20));
-      const alpha = 0.16 + 0.12 * Math.sin(now * 0.005 + m * 1.7);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = m % 2 === 0 ? b.torch : b.accent;
-      ctx.fillRect(Math.round(mx), Math.round(my), m % 3 === 0 ? 2 : 1, m % 3 === 0 ? 2 : 1);
-      ctx.restore();
-    }
-
     // Soft atmospheric vignette around the arena edges for depth
-    const vig = ctx.createRadialGradient(cx, cy, Math.min(w, h) * 0.36, cx, cy, Math.max(w, h) * 0.72);
+    const vig = ctx.createRadialGradient(cx, cy, Math.min(w, h) * 0.38, cx, cy, Math.max(w, h) * 0.74);
     vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vig.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
+    vig.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
     ctx.fillStyle = vig;
     ctx.fillRect(area.left, area.top, w, h);
   }
@@ -5929,6 +6549,7 @@
 
     const boss = combat.enemies.find((e) => e.isBoss) || combat.enemies.find((e) => e.isElite);
     const bossWrap = document.getElementById('hud-boss-wrap');
+    bossWrap.classList.toggle('with-mp-bar', Boolean(combat.isCoop));
     if (boss) {
       bossWrap.classList.remove('hidden');
       document.getElementById('hud-boss-name').textContent = (boss.isBoss ? '💀 ' : '★ ') + boss.name;
@@ -5946,17 +6567,18 @@
 
     document.getElementById('hud-coins').textContent = `🪙 ${save.coins}`;
     document.getElementById('hud-right-stats').innerHTML = `
-      <div class="hud-stat-grid">
-        <div class="hud-stat-box"><div class="hud-stat-lbl">Враги</div><div class="hud-stat-val" style="color:#ff8a93;">${combat.enemies.length}</div></div>
-        <div class="hud-stat-box"><div class="hud-stat-lbl">Отбито</div><div class="hud-stat-val" style="color:#7dd3fc;">${save.stats.deflects}</div></div>
-      </div>
+      <span class="hud-chip" style="color:#ff8a93;">👾 ${combat.enemies.length}</span>
+      <span class="hud-chip" style="color:#7dd3fc;">🛡 ${save.stats.deflects}</span>
     `;
     const locked = document.pointerLockElement === canvas;
     document.getElementById('hud-controls').innerHTML = `
-      <div class="hud-ctrl-row"><span class="hud-kbd">WASD</span><span>Движение</span></div>
-      <div class="hud-ctrl-row"><span class="hud-kbd">Мышь</span><span>Поворот щита</span></div>
-      <div class="hud-ctrl-row"><span class="hud-kbd">ESC</span><span>${combat.isCoop ? 'Онлайн-меню' : 'Пауза'}</span></div>
-      <div style="font-size:10.5px;margin-top:2px;font-weight:700;color:${locked ? '#34d399' : '#ffc966'};">${locked ? '● Мышь захвачена' : '○ Кликни по арене'}</div>
+      <span class="hud-kbd">WASD</span><span>ходьба</span>
+      <span class="hud-sep">•</span>
+      <span class="hud-kbd">Мышь</span><span>щит</span>
+      <span class="hud-sep">•</span>
+      <span class="hud-kbd">ESC</span><span>${combat.isCoop ? 'меню' : 'пауза'}</span>
+      <span class="hud-sep">•</span>
+      <span style="font-weight:800;color:${locked ? '#34d399' : '#ffc966'};">${locked ? '● мышь' : '○ клик'}</span>
     `;
 
     // Crisp Countdown Banner
@@ -5987,7 +6609,7 @@
   }
 
   function drawMinigame() {
-    drawStoneArena(minigame.arena);
+    drawStoneArena(minigame.arena, minigame.gameId === 'tennis' ? BIOMES[3] : BIOMES[4]);
     const a = minigame.arena;
     const midX = minigame.midX;
 
@@ -6077,17 +6699,15 @@
     document.getElementById('hud-shield-wrap').classList.add('hidden');
     document.getElementById('hud-status-pills').innerHTML = '';
     document.getElementById('hud-boss-wrap').classList.add('hidden');
-    document.getElementById('hud-coins').textContent = `Монеты: ${save.coins}`;
+    document.getElementById('hud-coins').textContent = `🪙 ${save.coins}`;
     document.getElementById('hud-right-stats').innerHTML = minigame.gameId === 'tennis'
-      ? `<div class="hud-stat-grid">
-           <div class="hud-stat-box"><div class="hud-stat-lbl">Счёт (до 3)</div><div class="hud-stat-val" style="color:#ffc966;">${minigame.playerScore || 0} : ${minigame.opponentScore || 0}</div></div>
-           <div class="hud-stat-box"><div class="hud-stat-lbl">Удары</div><div class="hud-stat-val" style="color:#7dd3fc;">${minigame.rallyCount}</div></div>
-         </div>`
-      : `<div>Чем быстрее мигает — тем ближе взрыв!</div>`;
+      ? `<span class="hud-chip" style="color:#ffc966;">${minigame.playerScore || 0} : ${minigame.opponentScore || 0}</span><span class="hud-chip" style="color:#7dd3fc;">🎾 ${minigame.rallyCount}</span>`
+      : `<span class="hud-chip" style="color:#fca5a5;">🥔 Горячо!</span>`;
     document.getElementById('hud-controls').innerHTML = `
-      <div><strong>Игрок 1:</strong> WASD + Мышь</div>
-      ${minigame.opponentType === 'local2p' ? '<div><strong>Игрок 2:</strong> Стрелки</div>' : ''}
-      <div><strong>ESC</strong> — выход</div>
+      <span class="hud-kbd">WASD</span><span>+ Мышь</span>
+      ${minigame.opponentType === 'local2p' ? '<span class="hud-sep">•</span><span class="hud-kbd">↑↓←→</span><span>Игрок 2</span>' : ''}
+      <span class="hud-sep">•</span>
+      <span class="hud-kbd">ESC</span><span>выход</span>
     `;
   }
 
@@ -6500,6 +7120,7 @@
     } else {
       drawMenuBackground(dt);
       if (screen === 'bestiary') renderBestiaryPreview(ts);
+      if (screen === 'upgrade' && upgradeTab === 'shield') renderUpgradeShieldPreview(ts);
     }
 
     rafId = requestAnimationFrame(loop);
@@ -6831,6 +7452,15 @@
   document.getElementById('btn-upg-back').addEventListener('click', () => {
     SFX.back();
     setScreen('menu');
+  });
+
+  document.querySelectorAll('[data-upg-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      SFX.unlock();
+      SFX.tab();
+      upgradeTab = btn.getAttribute('data-upg-tab') || 'shield';
+      renderUpgradeMenu();
+    });
   });
 
   document.getElementById('btn-start-wave').addEventListener('click', () => {

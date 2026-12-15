@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Last Shieldbearer — 2D Pixel Arena</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-<link rel="stylesheet" href="style.css?v=202612082326">
+<link rel="stylesheet" href="style.css?v=202612151955">
 </head>
 <body>
 <div class="stage">
@@ -18,34 +18,37 @@
 
     <div id="toast-box" class="hidden"></div>
 
-    <!-- Crisp In-Game HUD (Normal Font, Non-Pixelated) -->
+    <!-- Compact Corner In-Game HUD (Full-Screen Soul Knight View) -->
     <div id="ui-hud" class="hidden">
-      <div class="hud-side hud-left">
-        <div>
-          <div id="hud-left-title" class="hud-title">Волна 1 / 111</div>
-          <div id="hud-left-sub" class="hud-sub">Обычный щит</div>
-          <div id="hud-shield-wrap" class="hud-block">
-            <div class="hud-label"><span>Прочность щита</span><span id="hud-dur-val">20 / 20</span></div>
-            <div class="hud-bar-bg"><div id="hud-dur-bar" class="hud-bar-fill" style="width:100%;"></div></div>
-          </div>
-          <div id="hud-status-pills"></div>
+      <div class="hud-corner hud-tl">
+        <div class="hud-tl-main">
+          <div id="hud-left-title" class="hud-title">⚔ Волна 1 / 111</div>
+          <div id="hud-left-sub" class="hud-sub">Врата Цитадели • Обычный щит</div>
         </div>
-        <div id="hud-boss-wrap" class="hud-block hidden">
-          <div class="hud-label" style="color:#ff8a93;"><span id="hud-boss-name">Босс</span><span id="hud-boss-hp">0 / 0</span></div>
-          <div class="hud-bar-bg"><div id="hud-boss-bar" class="hud-bar-fill" style="width:100%;background:#e84855;"></div></div>
-          <div id="hud-boss-phase" class="hud-sub" style="color:#ffc966;font-weight:700;"></div>
+        <div id="hud-shield-wrap" class="hud-block hidden">
+          <div class="hud-label"><span>Прочность щита</span><span id="hud-dur-val">20 / 20</span></div>
+          <div class="hud-bar-bg"><div id="hud-dur-bar" class="hud-bar-fill" style="width:100%;"></div></div>
         </div>
+        <div id="hud-status-pills"></div>
       </div>
-      <div class="hud-side hud-right">
-        <div>
-          <div id="hud-coins" class="hud-title">Монеты: 0</div>
-          <div id="hud-right-stats" class="hud-block" style="color:#d1d6df;"></div>
-        </div>
-        <div id="hud-controls" class="hud-controls">
-          <div><strong>WASD</strong> — движение</div>
-          <div><strong>Мышь</strong> — поворот щита</div>
-          <div><strong>ESC</strong> — пауза</div>
-        </div>
+
+      <div id="hud-boss-wrap" class="hud-boss-float hidden">
+        <div class="hud-label" style="color:#ff8a93;"><span id="hud-boss-name">Босс</span><span id="hud-boss-hp">0 / 0</span></div>
+        <div class="hud-bar-bg"><div id="hud-boss-bar" class="hud-bar-fill" style="width:100%;"></div></div>
+        <div id="hud-boss-phase" class="hud-sub" style="color:#ffc966;font-weight:700;text-align:center;"></div>
+      </div>
+
+      <div class="hud-corner hud-tr">
+        <div id="hud-coins" class="hud-coins-pill">🪙 0</div>
+        <div id="hud-right-stats" class="hud-mini-stats"></div>
+      </div>
+
+      <div id="hud-controls" class="hud-controls-float">
+        <span class="hud-kbd">WASD</span><span>ходьба</span>
+        <span class="hud-sep">•</span>
+        <span class="hud-kbd">Мышь</span><span>щит</span>
+        <span class="hud-sep">•</span>
+        <span class="hud-kbd">ESC</span><span>пауза</span>
       </div>
     </div>
 
@@ -71,60 +74,107 @@
       <div id="cd-hint">Приготовься!</div>
     </div>
 
-    <!-- Main Menu -->
+    <!-- Main Menu (Polished RPG Overlay, Pixel Knight Untouched) -->
     <div id="ui-menu" class="layer">
-      <div class="title-block">
-        <h1 class="game-title">THE LAST SHIELDBEARER</h1>
-        <div id="menu-progress-pill" class="game-sub">Волна 1 / 111 • Монеты: 0</div>
-      </div>
-      <div class="menu-bottom">
-        <button id="btn-play" class="btn-main">ИГРАТЬ</button>
-        <button id="btn-minigames" class="btn-sec">МИНИ-ИГРЫ</button>
-        <button id="btn-mp-menu" class="btn-sec">МУЛЬТИПЛЕЕР</button>
-        <button id="btn-rating-menu" class="btn-sec">РЕЙТИНГ</button>
-        <button id="btn-bestiary-menu" class="btn-sec">БЕСТИАРИЙ</button>
+      <div class="menu-rail">
+        <div class="title-block">
+          <div class="menu-eyebrow">✦ 2D PIXEL ARENA ✦</div>
+          <h1 class="game-title">THE LAST<br><span>SHIELDBEARER</span></h1>
+          <div class="menu-divider"></div>
+          <div id="menu-progress-pill" class="menu-profile-card">Волна 1 / 111 • Монеты: 0</div>
+        </div>
+        <div class="menu-bottom">
+          <button id="btn-play" class="btn-main menu-cta"><span class="mbtn-ico">⚔</span><span class="mbtn-txt">ИГРАТЬ</span><span class="mbtn-arr">▸</span></button>
+          <button id="btn-minigames" class="btn-sec menu-item"><span class="mbtn-ico">🎮</span><span class="mbtn-txt">МИНИ-ИГРЫ</span><span class="mbtn-arr">›</span></button>
+          <button id="btn-mp-menu" class="btn-sec menu-item"><span class="mbtn-ico">🌐</span><span class="mbtn-txt">МУЛЬТИПЛЕЕР</span><span class="mbtn-arr">›</span></button>
+          <button id="btn-rating-menu" class="btn-sec menu-item"><span class="mbtn-ico">🏆</span><span class="mbtn-txt">РЕЙТИНГ</span><span class="mbtn-arr">›</span></button>
+          <button id="btn-bestiary-menu" class="btn-sec menu-item"><span class="mbtn-ico">📖</span><span class="mbtn-txt">БЕСТИАРИЙ</span><span class="mbtn-arr">›</span></button>
+        </div>
       </div>
     </div>
 
-    <!-- Upgrade Menu (Achievements Left | Hub Center | Anvil Right) -->
+    <!-- Upgrade Menu (Tabbed RPG Hub + Persistent Wave Footer) -->
     <div id="ui-upgrade" class="layer hidden">
       <div class="upg-header">
-        <div style="display:flex;gap:6px;align-items:center;">
+        <div class="upg-head-left">
           <button id="btn-upg-back" class="btn-sm">← Меню</button>
-          <button id="btn-bestiary-upg" class="btn-sm">Бестиарий</button>
+          <button id="btn-bestiary-upg" class="btn-sm">📖 Бестиарий</button>
         </div>
-        <div id="upg-coins" class="upg-coins">0 монет</div>
+        <div class="upg-tabs" role="tablist">
+          <button id="btn-upg-tab-shield" class="upg-tab active" data-upg-tab="shield">🛡 Прокачка</button>
+          <button id="btn-upg-tab-anvil" class="upg-tab" data-upg-tab="anvil">⚒ Наковальня <span id="upg-badge-anvil" class="upg-tab-badge hidden">!</span></button>
+          <button id="btn-upg-tab-achievements" class="upg-tab" data-upg-tab="achievements">🏆 Достижения <span id="upg-badge-ach" class="upg-tab-badge hidden">0</span></button>
+        </div>
+        <div id="upg-coins" class="upg-coins-badge">🪙 0</div>
       </div>
-      <div class="upg-grid">
-        <div class="col-panel">
-          <h3>Достижения</h3>
-          <div id="achievements-list" class="scroll-list"></div>
-        </div>
-        <div class="col-panel center-hub">
-          <div>
-            <h3>Подготовка к бою</h3>
-            <div class="wave-picker">
-              <button id="btn-wave-prev" class="btn-sm">◀</button>
-              <strong id="upg-wave-label" style="font-size:13px;">Волна 1 / 111</strong>
-              <button id="btn-wave-next" class="btn-sm">▶</button>
+
+      <div class="upg-body">
+        <!-- Tab 1: Shield Upgrades + Live Pixel Preview -->
+        <div id="upg-pane-shield" class="upg-pane upg-shield-layout">
+          <div class="upg-showcase">
+            <div class="upg-preview-stage">
+              <canvas id="upg-shield-preview" width="128" height="128"></canvas>
             </div>
-            <div class="shield-card">
-              <div id="upg-shield-name" style="font-weight:800;color:#ffc966;font-size:13px;">Обычный щит</div>
-              <div id="upg-shield-stats" style="font-size:11px;color:#9aa4b2;margin-top:4px;line-height:1.35;"></div>
-              <div id="upg-width-info" style="font-size:11px;color:#f3f4f6;margin-top:6px;font-weight:600;"></div>
-              <button id="btn-upgrade-width" class="btn-sm btn-gold" style="margin-top:4px;width:100%;">Улучшить ширину</button>
-              <div id="upg-dur-info" style="font-size:11px;color:#f3f4f6;margin-top:6px;font-weight:600;"></div>
-              <button id="btn-upgrade-durability" class="btn-sm btn-gold" style="margin-top:4px;width:100%;">Улучшить прочность</button>
-              <div id="upg-abil-info" style="font-size:11px;color:#7dd3fc;margin-top:6px;font-weight:600;"></div>
-              <button id="btn-upgrade-ability" class="btn-sm btn-gold" style="margin-top:4px;width:100%;">Улучшить абилку</button>
+            <div id="upg-shield-name" class="upg-sh-title">Обычный щит</div>
+            <div id="upg-shield-desc" class="upg-sh-desc">Надёжный стальной щит без способностей.</div>
+            <div id="upg-shield-stats" class="upg-sh-pills"></div>
+          </div>
+          <div class="upg-cards-col">
+            <div class="upg-stat-card">
+              <div class="upg-card-head">
+                <div class="upg-card-title"><span>📐</span> Ширина дуги</div>
+                <span id="upg-width-lvl" class="upg-lvl-pill">Ур. 1 / 28</span>
+              </div>
+              <div id="upg-width-info" class="upg-card-sub">56° / 180°</div>
+              <div class="upg-prog-bg"><div id="upg-width-bar" class="upg-prog-fill" style="width:4%;"></div></div>
+              <button id="btn-upgrade-width" class="btn-sm btn-gold upg-buy-btn">Улучшить ширину</button>
+            </div>
+            <div class="upg-stat-card">
+              <div class="upg-card-head">
+                <div class="upg-card-title"><span>🛡</span> Прочность щита</div>
+                <span id="upg-dur-lvl" class="upg-lvl-pill">Ур. 1 / 100</span>
+              </div>
+              <div id="upg-dur-info" class="upg-card-sub">Прочность: 5</div>
+              <div class="upg-prog-bg"><div id="upg-dur-bar" class="upg-prog-fill dur" style="width:1%;"></div></div>
+              <button id="btn-upgrade-durability" class="btn-sm btn-gold upg-buy-btn">Улучшить прочность</button>
+            </div>
+            <div class="upg-stat-card">
+              <div class="upg-card-head">
+                <div class="upg-card-title"><span>✨</span> Особая абилка</div>
+                <span id="upg-abil-lvl" class="upg-lvl-pill">Ур. 1 / 100</span>
+              </div>
+              <div id="upg-abil-info" class="upg-card-sub" style="color:#7dd3fc;">Крит-отбивание</div>
+              <div class="upg-prog-bg"><div id="upg-abil-bar" class="upg-prog-fill abil" style="width:1%;"></div></div>
+              <button id="btn-upgrade-ability" class="btn-sm btn-gold upg-buy-btn">Улучшить абилку</button>
             </div>
           </div>
-          <button id="btn-start-wave" class="btn-main" style="width:100%;min-width:0;padding:10px 12px;font-size:13px;">В бой: Волна 1</button>
         </div>
-        <div class="col-panel">
-          <h3>Наковальня (Щиты)</h3>
-          <div id="anvil-list" class="scroll-list"></div>
+
+        <!-- Tab 2: Anvil (Shield Crafting & Equip Grid) -->
+        <div id="upg-pane-anvil" class="upg-pane hidden">
+          <div id="anvil-list" class="upg-anvil-grid"></div>
         </div>
+
+        <!-- Tab 3: Achievements -->
+        <div id="upg-pane-achievements" class="upg-pane hidden">
+          <div id="achievements-list" class="upg-ach-grid"></div>
+        </div>
+      </div>
+
+      <!-- Persistent Footer: Wave Picker + Play CTA -->
+      <div class="upg-footer">
+        <div class="upg-wave-bar">
+          <button id="btn-wave-prev" class="btn-sm upg-wave-arrow">◀</button>
+          <div class="upg-wave-meta">
+            <div class="upg-wave-top">
+              <strong id="upg-wave-label">Волна 1 / 111</strong>
+              <span id="upg-wave-tag" class="upg-wave-tag hidden">БОСС</span>
+            </div>
+            <div id="upg-wave-biome" class="upg-wave-biome">Врата Цитадели</div>
+          </div>
+          <button id="btn-wave-next" class="btn-sm upg-wave-arrow">▶</button>
+        </div>
+        <button id="btn-start-wave" class="btn-main upg-start-btn">⚔ В БОЙ: ВОЛНА 1</button>
       </div>
     </div>
 
@@ -456,13 +506,13 @@
   </div>
 </div>
 
-<script src="src/data/balls.js?v=202612082326"></script>
-<script src="src/data/shields.js?v=202612082326"></script>
-<script src="src/data/monsters.js?v=202612082326"></script>
-<script src="src/core/combat.js?v=202612082326"></script>
-<script src="src/core/waves.js?v=202612082326"></script>
-<script src="src/core/meta.js?v=202612082326"></script>
-<script src="src/core/minigames.js?v=202612082326"></script>
-<script src="src/game/game_client.js?v=202612082326"></script>
+<script src="src/data/balls.js?v=202612151955"></script>
+<script src="src/data/shields.js?v=202612151955"></script>
+<script src="src/data/monsters.js?v=202612151955"></script>
+<script src="src/core/combat.js?v=202612151955"></script>
+<script src="src/core/waves.js?v=202612151955"></script>
+<script src="src/core/meta.js?v=202612151955"></script>
+<script src="src/core/minigames.js?v=202612151955"></script>
+<script src="src/game/game_client.js?v=202612151955"></script>
 </body>
 </html>

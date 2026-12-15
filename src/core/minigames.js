@@ -17,7 +17,7 @@ function getMinigameCoinReward(gameId, difficulty) {
 
 function createHotPotatoState(difficulty, opponentType, rng) {
   const rand = typeof rng === 'function' ? rng : Math.random;
-  const arena = { left: 110, right: 370, top: 18, bottom: 252 };
+  const arena = { left: 123, right: 357, top: 18, bottom: 252 };
   const midX = (arena.left + arena.right) / 2;
   const midY = (arena.top + arena.bottom) / 2;
   return {
@@ -33,8 +33,8 @@ function createHotPotatoState(difficulty, opponentType, rng) {
     exploded: false,
     winner: null,
     lastOwner: 'opponent',
-    player: { x: arena.left + 44, y: midY, angle: 0, r: 8 },
-    opponent: { x: arena.right - 44, y: midY, angle: Math.PI, r: 8 },
+    player: { x: arena.left + 38, y: midY, angle: 0, r: 8 },
+    opponent: { x: arena.right - 38, y: midY, angle: Math.PI, r: 8 },
     ball: { x: midX, y: midY, vx: -92, vy: (rand() - 0.5) * 45, r: 6 },
     botProfile: BOT_PROFILES[difficulty] || BOT_PROFILES.medium,
   };
@@ -79,7 +79,7 @@ function stepHotPotato(state, dt) {
 }
 
 function createTennisState(difficulty, opponentType) {
-  const arena = { left: 110, right: 370, top: 18, bottom: 252 };
+  const arena = { left: 123, right: 357, top: 18, bottom: 252 };
   const midX = (arena.left + arena.right) / 2;
   const midY = (arena.top + arena.bottom) / 2;
   return {
@@ -95,8 +95,8 @@ function createTennisState(difficulty, opponentType) {
     maxScore: 3,
     servePause: 0.6,
     lastScorer: null,
-    player: { x: arena.left + 32, y: midY, angle: 0, r: 8 },
-    opponent: { x: arena.right - 32, y: midY, angle: Math.PI, r: 8 },
+    player: { x: arena.left + 28, y: midY, angle: 0, r: 8 },
+    opponent: { x: arena.right - 28, y: midY, angle: Math.PI, r: 8 },
     ball: { x: midX, y: midY, vx: -105, vy: 28, r: 4.5, maxSpeed: 290 },
     botProfile: BOT_PROFILES[difficulty] || BOT_PROFILES.medium,
   };
