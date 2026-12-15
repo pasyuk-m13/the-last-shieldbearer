@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Last Shieldbearer — 2D Pixel Arena</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-<link rel="stylesheet" href="style.css?v=202612152015">
+<link rel="stylesheet" href="style.css?v=202612152022">
 </head>
 <body>
 <div class="stage">
@@ -303,12 +303,12 @@
       <div class="rating-body">
         <div class="col-panel" style="text-align:center;justify-content:center;">
           <div id="rating-emblem" class="rank-emblem">🛡</div>
-          <div id="rating-rank-name" style="font-size:20px;font-weight:900;color:#cd7f32;">БРОНЗА</div>
-          <div id="rating-points" style="font-size:26px;font-weight:900;color:#f3f4f6;margin:4px 0;">1000 ELO</div>
-          <div id="rating-next-label" style="font-size:11px;color:#9aa4b2;margin-bottom:6px;">До Серебра: 100 очков</div>
-          <div class="hud-bar-bg" style="max-width:220px;margin:0 auto 10px;"><div id="rating-next-bar" class="hud-bar-fill" style="width:0%;"></div></div>
-          <div id="rating-streaks" style="font-size:11.5px;color:#cbd5e1;line-height:1.6;"></div>
-          <div style="font-size:10px;color:#9aa4b2;margin-top:10px;line-height:1.4;">
+          <div id="rating-rank-name" style="font-size:clamp(18px, 2.3cqw, 44px);font-weight:900;color:#cd7f32;">БРОНЗА</div>
+          <div id="rating-points" style="font-size:clamp(24px, 3cqw, 56px);font-weight:900;color:#f3f4f6;margin:0.8cqh 0;">1000 ELO</div>
+          <div id="rating-next-label" style="font-size:clamp(11px, 1.25cqw, 24px);color:#9aa4b2;margin-bottom:1cqh;">До Серебра: 100 очков</div>
+          <div class="hud-bar-bg" style="max-width:66%;margin:0 auto 1.6cqh;"><div id="rating-next-bar" class="hud-bar-fill" style="width:0%;"></div></div>
+          <div id="rating-streaks" style="font-size:clamp(11.5px, 1.3cqw, 25px);color:#cbd5e1;line-height:1.6;"></div>
+          <div style="font-size:clamp(10px, 1.12cqw, 21px);color:#9aa4b2;margin-top:1.6cqh;line-height:1.45;">
             Победа: +10…+40 (+25 при равных) • Поражение: -20 • Выход: -35.<br>
             Рейтинг начисляется в «Честном бое» и онлайн-мини-играх (кроме локального теста).
           </div>
@@ -413,7 +413,7 @@
 
     <!-- Unified Settings Modal -->
     <div id="ui-settings-modal" class="modal-layer hidden">
-      <div class="modal-card" style="max-width:440px;">
+      <div class="modal-card" style="max-width:clamp(420px, 50cqw, 860px);">
         <h2 style="color:#ffc966;margin-bottom:12px;">Настройки</h2>
         <div class="set-row">
           <span>Звук</span>
@@ -463,7 +463,7 @@
 
     <!-- Save Transfer Modal -->
     <div id="ui-save-modal" class="modal-layer hidden">
-      <div class="modal-card" style="max-width:460px;">
+      <div class="modal-card" style="max-width:clamp(440px, 52cqw, 880px);">
         <h2 style="color:#ffc966;">Перенос сохранения</h2>
         <p style="margin-bottom:10px;">Перед обновлением игры скопируй этот код, а после обновления вставь его сюда, чтобы продолжить со своей волны и щитами.</p>
         <div style="text-align:left;font-size:11.5px;color:#cbd5e1;margin-bottom:4px;">Твой текущий код сохранения:</div>
@@ -482,7 +482,7 @@
 
     <!-- Startup Nickname Modal -->
     <div id="ui-nick-modal" class="modal-layer hidden" style="z-index:35;">
-      <div class="modal-card" style="max-width:380px;">
+      <div class="modal-card" style="max-width:clamp(360px, 42cqw, 720px);">
         <h2 style="color:#ffc966;">ВВЕДИ СВОЙ НИКНЕЙМ</h2>
         <p style="margin-bottom:12px;">Твоё имя будет отображаться в игре и в мультиплеере вместо «Хост» и «Гость».</p>
         <input id="nick-input" class="mp-input" maxlength="18" placeholder="Shieldbearer" style="width:100%;text-transform:none;text-align:center;font-size:15px;padding:9px 12px;margin-bottom:14px;">
@@ -506,13 +506,13 @@
   </div>
 </div>
 
-<script src="src/data/balls.js?v=202612152015"></script>
-<script src="src/data/shields.js?v=202612152015"></script>
-<script src="src/data/monsters.js?v=202612152015"></script>
-<script src="src/core/combat.js?v=202612152015"></script>
-<script src="src/core/waves.js?v=202612152015"></script>
-<script src="src/core/meta.js?v=202612152015"></script>
-<script src="src/core/minigames.js?v=202612152015"></script>
-<script src="src/game/game_client.js?v=202612152015"></script>
+<script src="src/data/balls.js?v=202612152022"></script>
+<script src="src/data/shields.js?v=202612152022"></script>
+<script src="src/data/monsters.js?v=202612152022"></script>
+<script src="src/core/combat.js?v=202612152022"></script>
+<script src="src/core/waves.js?v=202612152022"></script>
+<script src="src/core/meta.js?v=202612152022"></script>
+<script src="src/core/minigames.js?v=202612152022"></script>
+<script src="src/game/game_client.js?v=202612152022"></script>
 </body>
 </html>

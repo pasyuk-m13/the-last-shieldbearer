@@ -1262,12 +1262,12 @@
       const wr = tot > 0 ? Math.round((b.w / tot) * 100) : 0;
       return `<div class="rating-mode-card">
         <div>
-          <div style="font-weight:800;font-size:13px;color:#f3f4f6;">${m.icon} ${m.name}</div>
-          <div style="font-size:10.5px;color:#9aa4b2;margin-top:2px;">${m.sub}</div>
+          <div style="font-weight:800;font-size:clamp(13px, 1.5cqw, 30px);color:#f3f4f6;">${m.icon} ${m.name}</div>
+          <div style="font-size:clamp(10.5px, 1.18cqw, 23px);color:#9aa4b2;margin-top:0.4cqh;">${m.sub}</div>
         </div>
-        <div style="text-align:right;font-size:12px;">
+        <div style="text-align:right;font-size:clamp(12px, 1.4cqw, 28px);">
           <div><span style="color:#34d399;font-weight:800;">${b.w} В</span> / <span style="color:#ff8a93;font-weight:800;">${b.l} П</span></div>
-          <div style="font-size:10.5px;color:#ffc966;margin-top:2px;">Винрейт: ${wr}%</div>
+          <div style="font-size:clamp(10.5px, 1.18cqw, 23px);color:#ffc966;margin-top:0.35cqh;">Винрейт: ${wr}%</div>
         </div>
       </div>`;
     }).join('');
