@@ -1095,11 +1095,11 @@
       const lockDiv = document.createElement('div');
       lockDiv.className = 'ach-locked-banner';
       lockDiv.innerHTML = `
-        <div style="font-size:28px;">🔒</div>
+        <div style="font-size:clamp(26px, 4.2cqw, 76px);line-height:1.1;">🔒</div>
         <h4>Доска достижений закрыта до 10-й волны</h4>
         <p>Дойди до 10-й волны и одолей первого босса, чтобы открыть награды за достижения.</p>
-        <div class="upg-prog-bg" style="max-width:280px;margin:0 auto 6px;"><div class="upg-prog-fill" style="width:${pct}%;"></div></div>
-        <div style="font-size:11.5px;color:#ffc966;font-weight:700;">Прогресс: Волна ${save.highestWaveReached} / 10</div>
+        <div class="upg-prog-bg" style="max-width:70%;margin:0 auto 1.4cqh;"><div class="upg-prog-fill" style="width:${pct}%;"></div></div>
+        <div style="font-size:clamp(11px, 1.35cqw, 26px);color:#ffc966;font-weight:800;">Прогресс: Волна ${save.highestWaveReached} / 10</div>
       `;
       achBox.appendChild(lockDiv);
     } else {
